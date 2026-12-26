@@ -1,0 +1,18 @@
+query Wars($ids: [Int]) {
+  nations(id: $ids, first: 25) {
+    data {
+      id
+      recent: wars(status: INACTIVE, limit: 6, orderBy: { column: DATE, order: DESC }) {
+        date end_date war_type winner_id att_id def_id att_money_looted def_money_looted
+        attacker { war_policy advanced_pirate_economy }
+        defender { war_policy advanced_pirate_economy }
+        attacks {
+          type victor money_looted coal_looted oil_looted uranium_looted iron_looted
+          bauxite_looted lead_looted gasoline_looted munitions_looted steel_looted
+          aluminum_looted food_looted
+        }
+      }
+      active: wars(status: ACTIVE) { def_id turns_left }
+    }
+  }
+}

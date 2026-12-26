@@ -1,0 +1,30 @@
+name: radar_locked
+description: Beige snipe tracker for Politics & War.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  ffi: ^2.1.0
+  http: ^1.2.0
+  shared_preferences: ^2.3.0
+  flutter_secure_storage: ^11.2.0
+  flutter_local_notifications: ^22.3.3
+  timezone: any
+  url_launcher: ^6.3.0
+  wakelock_plus: ^1.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: any
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/queries/
+    - assets/brand/

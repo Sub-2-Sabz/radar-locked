@@ -1,0 +1,14 @@
+{
+  "text": "# comment\nalliance:1234\n Alliance : The Syndicate  # trailing comment\nnation:5678\nnation:Some Nation\n99\ngarbage:1\nalliance:\n",
+  "blocked": [
+    {"nation_id": 1, "nation": "x", "alliance_id": 1234, "alliance": "y"},
+    {"nation_id": 1, "nation": "x", "alliance_id": 2, "alliance": "the syndicate"},
+    {"nation_id": 5678, "nation": "x", "alliance_id": 0, "alliance": ""},
+    {"nation_id": 1, "nation": "SOME NATION", "alliance_id": 0, "alliance": ""},
+    {"nation_id": 99, "nation": "x", "alliance_id": 0, "alliance": ""}
+  ],
+  "allowed": [
+    {"nation_id": 1234, "nation": "x", "alliance_id": 5678, "alliance": "y"},
+    {"nation_id": 1, "nation": "", "alliance_id": 0, "alliance": ""}
+  ]
+}

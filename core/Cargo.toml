@@ -1,0 +1,13 @@
+[package]
+name = "rl_core"
+version = "0.1.0"
+edition = "2021"
+description = "Shared game math for Radar Locked (turn timing, loot, odds)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true

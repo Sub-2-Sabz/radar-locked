@@ -1,0 +1,5 @@
+query Status($ids: [Int]) {
+  nations(id: $ids, first: 500) {
+    data { id beige_turns vacation_mode_turns alliance_id alliance_position alliance { name rank } }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  me {
+    requests max_requests
+    nation {
+      id nation_name score alliance_id soldiers tanks aircraft ships war_policy
+      pirate_economy advanced_pirate_economy
+    }
+  }
+  tradeprices(first: 1) {
+    data { coal oil uranium iron bauxite lead gasoline munitions steel aluminum food }
+  }
+}

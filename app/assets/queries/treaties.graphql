@@ -1,0 +1,5 @@
+query Treaties($ids: [Int]) {
+  alliances(id: $ids, first: 1) {
+    data { treaties { approved alliance1_id alliance2_id } }
+  }
+}

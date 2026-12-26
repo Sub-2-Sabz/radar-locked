@@ -1,0 +1,11 @@
+target/
+__pycache__/
+.dart_tool/
+build/
+app/android/
+app/android-libs/
+app/windows/
+app/linux/
+app/.metadata
+*.jks
+.env

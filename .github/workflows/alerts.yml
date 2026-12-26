@@ -1,0 +1,27 @@
+name: Discord alerts
+on:
+  schedule:
+    - cron: "30 1-23/2 * * *" # 30 minutes before every turn change (UTC)
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: alerts
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release
+        working-directory: core
+      - run: python3 -m radar_locked
+        working-directory: python
+        env:
+          PNW_API_KEY: ${{ secrets.PNW_API_KEY }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          DNR_URL: ${{ secrets.DNR_URL }}
+          MIN_LOOT: ${{ vars.MIN_LOOT }}
+          MIN_SCORE: ${{ vars.MIN_SCORE }}
+          MAX_SCORE: ${{ vars.MAX_SCORE }}
+          INCLUDE_MEMBERS: ${{ vars.INCLUDE_MEMBERS }}

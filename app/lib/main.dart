@@ -1,0 +1,51 @@
+import 'package:flutter/material.dart';
+
+import 'app_state.dart';
+import 'data/store.dart';
+import 'ui/screens/onboarding.dart';
+import 'ui/screens/shell.dart';
+import 'ui/theme.dart';
+import 'ui/widgets/motion.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final state = AppState(await Store.open());
+  final starting = state.init();
+  runApp(RadarLockedApp(state: state, starting: starting));
+}
+
+class RadarLockedApp extends StatelessWidget {
+  const RadarLockedApp({super.key, required this.state, required this.starting});
+  final AppState state;
+  final Future<void> starting;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Radar Locked',
+      debugShowCheckedModeBanner: false,
+      theme: radarTheme(),
+      home: FutureBuilder<void>(
+        future: starting,
+        builder: (context, snapshot) => ListenableBuilder(
+          listenable: state,
+          builder: (context, _) {
+            final Widget page;
+            if (snapshot.connectionState != ConnectionState.done && !state.hasKey) {
+              page = const Scaffold(body: Center(child: Logo(size: 160)));
+            } else if (!state.hasKey) {
+              page = Onboarding(state: state);
+            } else {
+              page = Shell(state: state);
+            }
+            return AnimatedSwitcher(
+              duration: const Duration(milliseconds: 500),
+              switchInCurve: Curves.easeOutCubic,
+              child: KeyedSubtree(key: ValueKey(page.runtimeType), child: page),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
