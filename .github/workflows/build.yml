@@ -21,10 +21,22 @@ jobs:
         with: { channel: stable, cache: true }
       - run: flutter pub get
         working-directory: app
-      - run: flutter analyze --no-fatal-infos
+      - name: Analyze
         working-directory: app
-      - run: RL_CORE_LIB="$GITHUB_WORKSPACE/core/target/release/librl_core.so" flutter test
+        shell: bash
+        run: |
+          flutter analyze --no-fatal-infos 2>&1 | tee analyze.log || {
+            grep -E "(error|warning) •" analyze.log | head -10 | sed 's/^/::error::/'
+            exit 1
+          }
+      - name: Test
         working-directory: app
+        shell: bash
+        run: |
+          RL_CORE_LIB="$GITHUB_WORKSPACE/core/target/release/librl_core.so" flutter test 2>&1 | tee test.log || {
+            echo "::error::$(grep -vE '^\s*$' test.log | tail -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          }
 
   android:
     needs: test

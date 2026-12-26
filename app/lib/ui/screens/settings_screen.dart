@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app_state.dart';
 import '../../data/settings.dart';
+import '../../services/alerts.dart';
 import '../format.dart';
 import '../theme.dart';
 
@@ -31,7 +32,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
           child: Row(children: [
             Expanded(child: Text(label)),
-            Text(show(value), style: const TextStyle(color: neon)),
+            Text(show(value), style: TextStyle(color: neon)),
           ]),
         ),
         Slider(value: value.clamp(min, max), min: min, max: max, divisions: steps, onChanged: (v) => setState(() => set(v))),
@@ -58,6 +59,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Text('API calls today: ${state.apiUsed} of ${state.apiLimit}',
                 style: const TextStyle(color: Colors.white54)),
           ),
+        _title('Look and sound'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final entry in accents.entries)
+              ChoiceChip(
+                avatar: CircleAvatar(backgroundColor: entry.value.$2),
+                showCheckmark: false,
+                label: Text(entry.value.$1),
+                selected: s.accent == entry.key,
+                onSelected: (_) {
+                  setState(() => s.accent = entry.key);
+                  state.setAppearance(accent: entry.key);
+                },
+              ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final entry in Alerts.sounds.entries)
+              ChoiceChip(
+                label: Text(entry.value),
+                selected: s.sound == entry.key,
+                onSelected: (_) async {
+                  setState(() => s.sound = entry.key);
+                  await state.setAppearance(sound: entry.key);
+                  await state.alerts.preview();
+                },
+              ),
+          ]),
+        ),
         _title('Targets'),
         _slider('Minimum loot', s.minLoot, 0, 50e6, 50, money, (v) => s.minLoot = v),
         _slider('Look ahead', s.hoursAhead, 2, 72, 35, (v) => '${v.round()} h', (v) => s.hoursAhead = v),

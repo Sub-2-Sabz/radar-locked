@@ -50,8 +50,13 @@ def main() -> int:
     # A late run can land just after a turn change, when beige counts are stale.
     while core.is_provisional(int(time.time())):
         time.sleep(30)
-    targets = scan(Client(key), filters, load_dnr())
-    for message in build_messages(targets):
+    client = Client(key)
+    dnr = load_dnr()
+    me = (client.query("me").get("me") or {}).get("nation")
+    targets = scan(client, filters, dnr, me=me)
+    for number, message in enumerate(build_messages(targets)):
+        if number:
+            time.sleep(1)  # stay under the webhook rate limit
         post(webhook, message)
     print(f"Alerted {len(targets)} target(s).")
     return 0

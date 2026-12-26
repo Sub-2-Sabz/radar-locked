@@ -64,7 +64,7 @@ class _DnrScreenState extends State<DnrScreen> {
         const SizedBox(height: 16),
         FilledButton.icon(onPressed: _save, icon: const Icon(Icons.shield), label: const Text('Save and sync')),
         const SizedBox(height: 12),
-        const Text('Alliances with a treaty with yours are also skipped (see Settings).',
+        Text('Alliances with a treaty with yours are also skipped (see Settings).',
             style: TextStyle(color: neon)),
       ],
     );

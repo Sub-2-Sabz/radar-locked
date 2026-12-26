@@ -1,0 +1,9 @@
+query Live($ids: [Int]) {
+  nations(id: $ids, first: 1) {
+    data {
+      id beige_turns vacation_mode_turns alliance_id alliance_position alliance { name rank }
+      soldiers tanks aircraft ships last_active
+      wars(status: ACTIVE) { def_id turns_left }
+    }
+  }
+}

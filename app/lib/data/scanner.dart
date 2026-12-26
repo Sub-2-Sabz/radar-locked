@@ -92,6 +92,9 @@ class Scanner {
   int _treatyAlliance = -1;
   DateTime? _slowAt;
 
+  /// Market prices, cached with the rest of the slow-moving data.
+  Future<List<double>> prices(PnwApi api) async => _prices ??= priceVector(await api.query('prices'));
+
   Future<Set<int>> _treatyPartners(PnwApi api, int allianceId) async {
     if (allianceId == 0) return {};
     final data = await api.query('treaties', {
@@ -166,7 +169,9 @@ class Scanner {
     for (final target in found.values) {
       final wars = _wars[target.id];
       if (wars == null || wars.defending >= 3) continue;
-      target.loot = wars.loot;
+      target
+        ..loot = wars.loot
+        ..slots = wars.defending;
       if (settings.minLoot > 0 && (target.lootFor(me) ?? 0) < settings.minLoot) continue;
       keep.add(target);
     }

@@ -1,20 +1,61 @@
 import 'package:flutter/material.dart';
 
 import '../../app_state.dart';
+import '../../core/native.dart';
+import '../../data/models.dart';
 import '../format.dart';
 import '../theme.dart';
+import '../widgets/ambient.dart';
 import '../widgets/motion.dart';
 import '../widgets/radar.dart';
 import '../widgets/target_card.dart';
 
-class RadarScreen extends StatelessWidget {
+enum _Sort {
+  soonest('Soonest'),
+  richest('Richest'),
+  odds('Best odds'),
+  best('Best overall');
+
+  const _Sort(this.label);
+  final String label;
+}
+
+class RadarScreen extends StatefulWidget {
   const RadarScreen({super.key, required this.state});
   final AppState state;
+  @override
+  State<RadarScreen> createState() => _RadarScreenState();
+}
+
+class _RadarScreenState extends State<RadarScreen> {
+  _Sort _sort = _Sort.soonest;
+  String _query = '';
+
+  AppState get state => widget.state;
+
+  double _odds(Target t) => state.me == null ? 0 : t.oddsAgainst(state.me!).average;
+
+  List<Target> _shown() {
+    final q = _query.trim().toLowerCase();
+    final list = [
+      for (final t in state.targets)
+        if (q.isEmpty || t.name.toLowerCase().contains(q) || t.alliance.toLowerCase().contains(q)) t,
+    ];
+    double score(Target t) => switch (_sort) {
+          _Sort.soonest => -t.exitUnix.toDouble(),
+          _Sort.richest => t.lootFor(state.me) ?? 0,
+          _Sort.odds => _odds(t),
+          _Sort.best => Core.instance.rank(t.lootFor(state.me) ?? 0, _odds(t), t.inactiveDays(state.clock.now())),
+        };
+    final scores = {for (final t in list) t.id: score(t)};
+    return list..sort((a, b) => scores[b.id]!.compareTo(scores[a.id]!));
+  }
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final targets = state.targets;
+    final shown = _shown();
     return RefreshIndicator(
       onRefresh: state.refresh,
       child: CustomScrollView(
@@ -95,6 +136,36 @@ class RadarScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (targets.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Column(children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TextFormField(
+                    initialValue: _query,
+                    onChanged: (v) => setState(() => _query = v),
+                    decoration: const InputDecoration(
+                        isDense: true, prefixIcon: Icon(Icons.search), hintText: 'Nation or alliance'),
+                  ),
+                ),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: Row(children: [
+                    for (final sort in _Sort.values)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(sort.label),
+                          selected: _sort == sort,
+                          onSelected: (_) => setState(() => _sort = sort),
+                        ),
+                      ),
+                  ]),
+                ),
+              ]),
+            ),
+          if (!state.scannedOnce && state.loading) const SliverToBoxAdapter(child: Skeleton()),
           if (state.scannedOnce && targets.isEmpty)
             const SliverToBoxAdapter(
               child: Padding(
@@ -106,11 +177,11 @@ class RadarScreen extends StatelessWidget {
               ),
             ),
           SliverList.builder(
-            itemCount: targets.length,
+            itemCount: shown.length,
             itemBuilder: (_, i) => Entrance(
-              key: ValueKey(targets[i].id),
+              key: ValueKey('${_sort.name}-${shown[i].id}'),
               index: i,
-              child: TargetCard(state: state, target: targets[i]),
+              child: TargetCard(state: state, target: shown[i]),
             ),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 16)),

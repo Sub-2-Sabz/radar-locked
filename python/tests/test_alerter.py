@@ -6,7 +6,7 @@ from pathlib import Path
 
 from radar_locked import core
 from radar_locked.api import ApiError, Client, QUERIES
-from radar_locked.discord import build_messages, clean, money
+from radar_locked.discord import build_messages, clean, embed, embed_size, money
 from radar_locked.dnr import DnrList
 from radar_locked.scan import Filters, Target, eligible, last_loot, scan
 
@@ -88,12 +88,35 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(clean("@everyone [x](y)"), "everyone xy")
 
     def test_messages_fit_discord(self):
-        targets = [Target(i, "N" * 40, "A" * 40, 1000, NOW + 3600, 1e7, 3) for i in range(40)]
+        targets = [Target(i, "N" * 40, "A" * 40, 1000, NOW + 3600, 1e7, 3, leader="L" * 40, alliance_id=5,
+                          acronym="AC", odds=(1.0, 0.5, 0.0)) for i in range(40)]
         messages = build_messages(targets, limit=40)
-        self.assertGreater(len(messages), 1)
+        self.assertEqual(sum(len(m["embeds"]) for m in messages), 40)
         for m in messages:
-            self.assertLessEqual(len(m["embeds"][0]["description"]), 4096)
+            self.assertLessEqual(len(m["embeds"]), 10)
+            self.assertLessEqual(sum(embed_size(e) for e in m["embeds"]), 6000)
+            self.assertEqual(m["allowed_mentions"], {"parse": []})
         self.assertEqual(build_messages([]), [])
+
+    def test_card(self):
+        plain = embed(Target(7, "@everyone [x](y)", "No alliance", 1000, NOW, None, 3, flag="http://x/y.png"))
+        self.assertEqual(plain["title"], "📡 everyone xy")
+        self.assertNotIn("thumbnail", plain)  # only https images
+        self.assertNotIn("alliance/id", plain["description"])
+        rich = embed(Target(7, "n", "A", 1, NOW, 3e7, 1, alliance_id=5, flag="https://x/f.png",
+                            alliance_flag="https://x/a.png"))
+        self.assertEqual(rich["thumbnail"]["url"], "https://x/f.png")
+        self.assertEqual(rich["author"]["icon_url"], "https://x/a.png")
+
+
+class OddsTests(unittest.TestCase):
+    def test_scan_adds_odds_and_skips_own_alliance(self):
+        wars = [{"id": "7", "recent": [defeat()], "active": []}]
+        me = {"alliance_id": "3", "soldiers": 1000, "tanks": 0, "aircraft": 10, "ships": 0}
+        [t] = scan(FakeClient([nation()], wars), Filters(min_loot=1), DnrList(), NOW, me=me)
+        self.assertEqual(t.odds, (1.0, 1.0, 0.0))
+        mine = nation(alliance_id="3", alliance_position="APPLICANT")
+        self.assertEqual(scan(FakeClient([mine], wars), Filters(min_loot=1), DnrList(), NOW, me=me), [])
 
 
 class ApiTests(unittest.TestCase):
@@ -112,7 +135,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
 
     def test_queries_exist(self):
-        for name in ("me", "prices", "treaties", "beige", "wars"):
+        for name in ("me", "prices", "treaties", "beige", "wars", "live", "profile", "mine"):
             text = (QUERIES / f"{name}.graphql").read_text()
             self.assertEqual(text.count("{"), text.count("}"), name)
 

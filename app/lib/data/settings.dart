@@ -17,6 +17,8 @@ class Settings {
     loudLoot = d('loudLoot', loudLoot);
     skipTreaties = b('skipTreaties', skipTreaties);
     discordAlerts = b('discordAlerts', discordAlerts);
+    accent = j['accent'] == null ? accent : asString(j['accent']);
+    sound = j['sound'] == null ? sound : asString(j['sound']);
     dnrUrl = asString(j['dnrUrl']);
     note = j['note'] == null ? note : asString(j['note']);
   }
@@ -33,6 +35,8 @@ class Settings {
   bool skipTreaties = true;
   bool discordAlerts = false;
   String dnrUrl = '';
+  String accent = 'radar';
+  String sound = 'radar_alarm';
   String note = 'Inactivity raid, DM for peace';
 
   Map<String, dynamic> toJson() => {
@@ -48,6 +52,8 @@ class Settings {
         'skipTreaties': skipTreaties,
         'discordAlerts': discordAlerts,
         'dnrUrl': dnrUrl,
+        'accent': accent,
+        'sound': sound,
         'note': note,
       };
 }

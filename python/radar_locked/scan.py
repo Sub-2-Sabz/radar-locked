@@ -25,6 +25,31 @@ class Target:
     exit_unix: int
     loot: float | None
     inactive_days: float
+    leader: str = ""
+    alliance_id: int = 0
+    alliance_rank: int = 0
+    acronym: str = ""
+    flag: str = ""
+    alliance_flag: str = ""
+    cities: int = 0
+    soldiers: int = 0
+    tanks: int = 0
+    aircraft: int = 0
+    ships: int = 0
+    population: int = 0
+    slots: int = 0
+    odds: tuple[float, float, float] | None = None
+
+
+def roll_odds(me: dict, t: "Target") -> tuple[float, float, float]:
+    """Ground, air and naval chance of winning one roll against `t`."""
+    n = lambda key: float(me.get(key) or 0)
+    return (
+        core.win_chance(core.ground_strength(n("soldiers"), n("tanks"), 0),
+                        core.ground_strength(t.soldiers, t.tanks, t.population)),
+        core.win_chance(core.air_strength(n("aircraft")), core.air_strength(t.aircraft)),
+        core.win_chance(core.naval_strength(n("ships")), core.naval_strength(t.ships)),
+    )
 
 
 @dataclass
@@ -104,13 +129,16 @@ def eligible(nation: dict, filters: Filters, dnr: DnrList, now: float) -> bool:
     return True
 
 
-def scan(client: Client, filters: Filters, dnr: DnrList, now: float | None = None) -> list[Target]:
+def scan(client: Client, filters: Filters, dnr: DnrList, now: float | None = None,
+         me: dict | None = None) -> list[Target]:
     now = time.time() if now is None else now
     prices = price_vector(client.query("prices"))
     candidates, page = [], 1
     while page <= 20:
         result = client.query("beige", {"min": filters.min_score, "max": filters.max_score, "page": page})["nations"]
-        candidates += [n for n in result["data"] if eligible(n, filters, dnr, now)]
+        own = int((me or {}).get("alliance_id") or 0)
+        candidates += [n for n in result["data"]
+                       if eligible(n, filters, dnr, now) and not (own and int(n.get("alliance_id") or 0) == own)]
         if not result["paginatorInfo"]["hasMorePages"]:
             break
         page += 1
@@ -127,13 +155,30 @@ def scan(client: Client, filters: Filters, dnr: DnrList, now: float | None = Non
                             if str(w.get("def_id")) == str(row["id"]) and (w.get("turns_left") or 0) > 0)
             if defending >= 3 or (filters.min_loot and (loot or 0) < filters.min_loot):
                 continue
-            targets.append(Target(
+            alliance = nation.get("alliance") or {}
+            target = Target(
                 nation_id=int(nation["id"]),
                 name=nation.get("nation_name") or "?",
-                alliance=(nation.get("alliance") or {}).get("name") or "No alliance",
+                alliance=alliance.get("name") or "No alliance",
                 score=float(nation.get("score") or 0),
                 exit_unix=core.exit_unix(int(now), int(nation["beige_turns"])),
                 loot=loot,
                 inactive_days=idle_days(nation.get("last_active"), now),
-            ))
+                leader=nation.get("leader_name") or "?",
+                alliance_id=int(nation.get("alliance_id") or 0),
+                alliance_rank=int(alliance.get("rank") or 0),
+                acronym=alliance.get("acronym") or "",
+                flag=nation.get("flag") or "",
+                alliance_flag=alliance.get("flag") or "",
+                cities=int(nation.get("num_cities") or 0),
+                soldiers=int(nation.get("soldiers") or 0),
+                tanks=int(nation.get("tanks") or 0),
+                aircraft=int(nation.get("aircraft") or 0),
+                ships=int(nation.get("ships") or 0),
+                population=int(nation.get("population") or 0),
+                slots=defending,
+            )
+            if me:
+                target.odds = roll_odds(me, target)
+            targets.append(target)
     return sorted(targets, key=lambda t: (t.exit_unix, -(t.loot or 0)))

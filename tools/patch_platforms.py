@@ -10,7 +10,7 @@ BRAND = APP / "assets" / "brand"
 
 PERMISSIONS = [
     "INTERNET", "POST_NOTIFICATIONS", "USE_EXACT_ALARM", "SCHEDULE_EXACT_ALARM",
-    "USE_FULL_SCREEN_INTENT", "RECEIVE_BOOT_COMPLETED", "VIBRATE",
+    "USE_FULL_SCREEN_INTENT", "RECEIVE_BOOT_COMPLETED", "VIBRATE", "SYSTEM_ALERT_WINDOW",
 ]
 RECEIVERS = """
         <receiver android:exported="false"
@@ -72,14 +72,28 @@ def android() -> None:
     for density in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
         shutil.copy(BRAND / f"ic_{density}.png", res / f"mipmap-{density}" / "ic_launcher.png")
     (res / "raw").mkdir(exist_ok=True)
-    shutil.copy(BRAND / "radar_alarm.wav", res / "raw" / "radar_alarm.wav")
+    for sound in BRAND.glob("*.wav"):
+        shutil.copy(sound, res / "raw" / sound.name)
     (res / "raw" / "keep.xml").write_text(
         '<resources xmlns:tools="http://schemas.android.com/tools" '
-        'tools:keep="@raw/radar_alarm,@mipmap/ic_launcher" />\n', encoding="utf-8")
+        'tools:keep="@raw/*,@mipmap/ic_launcher" />\n', encoding="utf-8")
+    overlay()
     gradle = APP / "android" / "app" / "build.gradle.kts"
     text = gradle.read_text(encoding="utf-8")
     if "radar-locked:" not in text:
         gradle.write_text(text + GRADLE + SIGNING, encoding="utf-8")
+
+
+def overlay() -> None:
+    """Swap in our MainActivity, which adds the floating countdown."""
+    found = list((APP / "android" / "app" / "src" / "main").rglob("MainActivity.kt"))
+    if len(found) != 1:
+        sys.exit("patch failed: expected exactly one MainActivity.kt")
+    package = re.search(r"^package\s+(\S+)", found[0].read_text(encoding="utf-8"), re.M)
+    if not package:
+        sys.exit("patch failed: MainActivity.kt has no package line")
+    template = (Path(__file__).parent / "android" / "MainActivity.kt").read_text(encoding="utf-8")
+    found[0].write_text(template.replace("__PACKAGE__", package.group(1)), encoding="utf-8")
 
 
 def windows() -> None:

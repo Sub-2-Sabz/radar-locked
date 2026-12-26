@@ -23,6 +23,16 @@ class Alerts {
   Timer? _tick;
   bool ready = false;
 
+  /// File name, without extension, of the loud alarm.
+  String sound = 'radar_alarm';
+
+  static const sounds = {
+    'radar_alarm': 'Radar ping',
+    'sonar_alarm': 'Sonar',
+    'siren_alarm': 'Klaxon',
+    'chime_alarm': 'Chime',
+  };
+
   Future<void> init() async {
     try {
       await _plugin.initialize(
@@ -51,19 +61,20 @@ class Alerts {
     await android?.requestFullScreenIntentPermission();
   }
 
-  NotificationDetails _details(bool loud) => NotificationDetails(
+  NotificationDetails _details(bool loud, {bool preview = false}) => NotificationDetails(
         android: loud
+            // Android fixes a channel's sound when it is created: one channel per sound.
             ? AndroidNotificationDetails(
-                'rl_loud',
-                'Big loot alarm',
+                sound == 'radar_alarm' ? 'rl_loud' : 'rl_loud_$sound',
+                'Big loot alarm (${sounds[sound] ?? sound})',
                 importance: Importance.max,
                 priority: Priority.max,
-                sound: const RawResourceAndroidNotificationSound('radar_alarm'),
+                sound: RawResourceAndroidNotificationSound(sound),
                 audioAttributesUsage: AudioAttributesUsage.alarm,
                 category: AndroidNotificationCategory.alarm,
-                fullScreenIntent: true,
-                additionalFlags: Int32List.fromList(<int>[4]), // repeat until dismissed
-                timeoutAfter: 60000,
+                fullScreenIntent: !preview,
+                additionalFlags: preview ? null : Int32List.fromList(<int>[4]), // repeat until dismissed
+                timeoutAfter: preview ? 5000 : 60000,
               )
             : const AndroidNotificationDetails('rl_alert', 'Snipe reminders',
                 importance: Importance.high, priority: Priority.high),
@@ -118,6 +129,22 @@ class Alerts {
     if (a.loud) await _playDesktop();
   }
 
+  /// Play the chosen sound once, from the settings screen.
+  Future<void> preview() async {
+    if (Platform.isAndroid) {
+      await requestPermissions();
+      if (ready) {
+        await _plugin.show(
+            id: 999999999,
+            title: 'Radar Locked',
+            body: '${sounds[sound]} alarm',
+            notificationDetails: _details(true, preview: true));
+      }
+    } else {
+      await _playDesktop();
+    }
+  }
+
   void _drain() {
     final now = _nowMs();
     for (final a in _queue.values.where((a) => a.atMs <= now).toList()) {
@@ -130,7 +157,7 @@ class Alerts {
   Future<void> _playDesktop() async {
     if (Platform.isAndroid) return;
     try {
-      final data = await rootBundle.load('assets/brand/radar_alarm.wav');
+      final data = await rootBundle.load('assets/brand/$sound.wav');
       final file = File('${Directory.systemTemp.createTempSync('rl').path}${Platform.pathSeparator}alarm.wav');
       await file.writeAsBytes(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
       if (Platform.isWindows) {

@@ -1,0 +1,16 @@
+query Mine($ids: [Int]) {
+  nations(id: $ids, first: 1) {
+    data {
+      id
+      wars(status: ALL, limit: 60, orderBy: { column: DATE, order: DESC }) {
+        date end_date war_type winner_id att_id def_id
+        attacker { nation_name flag } defender { nation_name flag }
+        attacks {
+          type victor money_looted coal_looted oil_looted uranium_looted iron_looted
+          bauxite_looted lead_looted gasoline_looted munitions_looted steel_looted
+          aluminum_looted food_looted
+        }
+      }
+    }
+  }
+}

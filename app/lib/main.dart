@@ -21,15 +21,16 @@ class RadarLockedApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Radar Locked',
-      debugShowCheckedModeBanner: false,
-      theme: radarTheme(),
-      home: FutureBuilder<void>(
-        future: starting,
-        builder: (context, snapshot) => ListenableBuilder(
-          listenable: state,
-          builder: (context, _) {
+    // Rebuilds on every change, so a new accent colour reaches every screen.
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) => MaterialApp(
+        title: 'Radar Locked',
+        debugShowCheckedModeBanner: false,
+        theme: radarTheme(),
+        home: FutureBuilder<void>(
+          future: starting,
+          builder: (context, snapshot) {
             final Widget page;
             if (snapshot.connectionState != ConnectionState.done && !state.hasKey) {
               page = const Scaffold(body: Center(child: Logo(size: 160)));

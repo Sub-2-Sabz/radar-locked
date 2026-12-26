@@ -48,6 +48,13 @@ class Target {
     required this.exitUnix,
     this.loot,
     this.unconfirmed = false,
+    this.flag = '',
+    this.continent = '',
+    this.allianceFlag = '',
+    this.allianceAcronym = '',
+    this.warsWon = 0,
+    this.warsLost = 0,
+    this.slots = 0,
   });
 
   factory Target.fromApi(Map<String, dynamic> j, {required int exitUnix, bool unconfirmed = false}) {
@@ -70,6 +77,13 @@ class Target {
       lastActive: DateTime.tryParse(asString(j['last_active'])),
       exitUnix: exitUnix,
       unconfirmed: unconfirmed,
+      flag: asString(j['flag']),
+      continent: asString(j['continent']),
+      allianceFlag: asString(alliance['flag']),
+      allianceAcronym: asString(alliance['acronym']),
+      warsWon: asInt(j['wars_won']),
+      warsLost: asInt(j['wars_lost']),
+      slots: asInt(j['slots']),
     );
   }
 
@@ -81,7 +95,12 @@ class Target {
         'id': id,
         'nation_name': name,
         'leader_name': leader,
-        'alliance': {'name': alliance, 'rank': allianceRank},
+        'alliance': {'name': alliance, 'rank': allianceRank, 'flag': allianceFlag, 'acronym': allianceAcronym},
+        'flag': flag,
+        'continent': continent,
+        'wars_won': warsWon,
+        'wars_lost': warsLost,
+        'slots': slots,
         'alliance_id': allianceId,
         'alliance_position': position,
         'score': score,
@@ -97,12 +116,15 @@ class Target {
         'loot': loot,
       };
 
-  final int id, cities, soldiers, tanks, aircraft, ships, population;
-  int allianceId, allianceRank;
-  final String name, leader;
+  final int id, cities, population, warsWon, warsLost;
+  int soldiers, tanks, aircraft, ships, allianceId, allianceRank;
+
+  /// Defensive war slots in use, out of three.
+  int slots;
+  final String name, leader, flag, continent, allianceFlag, allianceAcronym;
   String alliance, position;
   final double score;
-  final DateTime? lastActive;
+  DateTime? lastActive;
   int exitUnix;
   double? loot;
   bool unconfirmed;
@@ -110,6 +132,7 @@ class Target {
   int get declareMs => Core.instance.declareMs(exitUnix);
   String get allianceLabel => alliance.isEmpty ? 'No alliance' : alliance;
   Uri get nationUrl => Uri.parse('https://politicsandwar.com/nation/id=$id');
+  Uri get allianceUrl => Uri.parse('https://politicsandwar.com/alliance/id=$allianceId');
   Uri get declareUrl => Uri.parse('https://politicsandwar.com/nation/war/declare/id=$id');
 
   double inactiveDays(DateTime now) {

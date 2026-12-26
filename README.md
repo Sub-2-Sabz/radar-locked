@@ -17,6 +17,15 @@ Get the files from **Releases** (or a **Build** run under Actions).
 
 Paste your own API key (bottom of your in-game Account page). Never share it.
 
+## Version 2
+- **Super Lock:** full-screen lock on one target, rechecked every 30 s (units, defence slots, beige exit).
+  On Android, *Float over the game* shows a countdown above your browser (needs "Display over other apps").
+  Tap it for the declare page, hold it to close. Android may drop it if it kills the app in the background.
+- **Profiles:** flags, alliance, treaties, government and policies, and war history with a loot chart.
+- **Battle simulator:** roll odds and the chance to beige for any force. It ignores unit losses and control effects.
+- **Stats:** your last 60 wars, loot by day and biggest haul.
+- **Looks and sounds:** five colour themes and four alarm sounds.
+
 ## Do-not-raid list
 One entry per line (`alliance:1234`, `alliance:Name`, `nation:5678`). Edit it in the
 app, and optionally point everyone at one shared raw text link. This repo is

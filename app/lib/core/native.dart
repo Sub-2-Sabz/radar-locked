@@ -35,7 +35,12 @@ class Core {
         _baseline = lib.lookupFunction<Double Function(Double, Uint8, Uint8, Uint8, Uint8),
             double Function(double, int, int, int, int)>('rl_loot_baseline'),
         _project = lib.lookupFunction<Double Function(Double, Uint8, Uint8, Uint8),
-            double Function(double, int, int, int)>('rl_loot_project');
+            double Function(double, int, int, int)>('rl_loot_project'),
+        outcome = lib.lookupFunction<Double Function(Double, Uint8), double Function(double, int)>('rl_outcome'),
+        beigeChance = lib.lookupFunction<Double Function(Double, Double, Double, Uint32, Uint32),
+            double Function(double, double, double, int, int)>('rl_beige_chance'),
+        beigeMove = lib.lookupFunction<Uint8 Function(Double, Double, Double, Uint32, Uint32),
+            int Function(double, double, double, int, int)>('rl_beige_move');
 
   static final Core instance = Core._(_open());
 
@@ -51,6 +56,15 @@ class Core {
   final double Function(Pointer<Double>, Pointer<Double>, int) _marketValue;
   final double Function(double, int, int, int, int) _baseline;
   final double Function(double, int, int, int) _project;
+
+  /// Chance of exactly `wins` of three rolls.
+  final double Function(double, int) outcome;
+
+  /// Arguments: ground, air and naval roll odds, MAPs, resistance left.
+  final double Function(double, double, double, int, int) beigeChance;
+
+  /// Best first attack: 0 ground, 1 air, 2 naval, 255 none.
+  final int Function(double, double, double, int, int) beigeMove;
 
   int exitUnix(int nowUnix, int turns) => _exit(nowUnix, turns);
   bool isProvisional(int nowUnix) => _provisional(nowUnix) != 0;

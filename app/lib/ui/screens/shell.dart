@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../app_state.dart';
+import '../widgets/ambient.dart';
 import 'dnr_screen.dart';
 import 'radar_screen.dart';
 import 'settings_screen.dart';
+import 'stats_screen.dart';
 import 'watchlist_screen.dart';
 
 class Shell extends StatefulWidget {
@@ -14,12 +16,12 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
-  int _index = 0;
 
   static const _tabs = [
     (Icons.radar, 'Radar'),
     (Icons.notifications_active_outlined, 'Watchlist'),
-    (Icons.shield_outlined, 'Do not raid'),
+    (Icons.bar_chart, 'Stats'),
+    (Icons.shield_outlined, 'No raid'),
     (Icons.tune, 'Settings'),
   ];
 
@@ -45,10 +47,12 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
-    final page = switch (_index) {
+    final index = state.tab;
+    final page = switch (index) {
       0 => RadarScreen(state: state),
       1 => WatchlistScreen(state: state),
-      2 => DnrScreen(state: state),
+      2 => StatsScreen(state: state),
+      3 => DnrScreen(state: state),
       _ => SettingsScreen(state: state),
     };
     final body = SafeArea(
@@ -63,16 +67,16 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
             child: child,
           ),
         ),
-        child: KeyedSubtree(key: ValueKey(_index), child: page),
+        child: KeyedSubtree(key: ValueKey(index), child: page),
       ),
     );
-    void select(int i) => setState(() => _index = i);
+    void select(int i) => setState(() => state.tab = i);
     return LayoutBuilder(builder: (context, box) {
       if (box.maxWidth >= 720) {
         return Scaffold(
           body: Row(children: [
             NavigationRail(
-              selectedIndex: _index,
+              selectedIndex: index,
               onDestinationSelected: select,
               labelType: NavigationRailLabelType.all,
               destinations: [
@@ -80,15 +84,17 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
               ],
             ),
             Expanded(
-              child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: body)),
+              child: Ambient(
+                child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: body)),
+              ),
             ),
           ]),
         );
       }
       return Scaffold(
-        body: body,
+        body: Ambient(child: body),
         bottomNavigationBar: NavigationBar(
-          selectedIndex: _index,
+          selectedIndex: index,
           onDestinationSelected: select,
           destinations: [for (final (icon, label) in _tabs) NavigationDestination(icon: Icon(icon), label: label)],
         ),

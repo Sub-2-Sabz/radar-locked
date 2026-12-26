@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'data/api.dart';
 import 'data/dnr.dart';
+import 'data/insights.dart';
 import 'data/json.dart';
 import 'data/models.dart';
 import 'data/scanner.dart';
@@ -15,6 +16,7 @@ import 'services/alerts.dart';
 import 'services/clock.dart';
 import 'services/discord.dart';
 import 'ui/format.dart';
+import 'ui/theme.dart';
 
 class AppState extends ChangeNotifier {
   AppState(this.store);
@@ -24,6 +26,10 @@ class AppState extends ChangeNotifier {
 
   Settings settings = Settings();
   Me? me;
+
+  /// Selected tab. Kept here so a theme change does not reset it.
+  int tab = 0;
+  final _profiles = <int, (DateTime, Profile)>{};
   final _scanner = Scanner();
   int apiUsed = 0;
   int apiLimit = 0;
@@ -50,6 +56,8 @@ class AppState extends ChangeNotifier {
     apiKey = await store.secret('apiKey');
     webhook = await store.secret('webhook');
     localDnr = store.text('dnrLocal');
+    applyAccent(settings.accent);
+    alerts.sound = settings.sound;
     for (final row in asRows(store.json('watch'))) {
       final t = Target.fromJson(row);
       watch[t.id] = t;
@@ -66,6 +74,7 @@ class AppState extends ChangeNotifier {
     apiKey = key.trim();
     me = null;
     targets = [];
+    _profiles.clear();
     scannedOnce = false;
     await store.setSecret('apiKey', apiKey);
     _notify();
@@ -85,6 +94,111 @@ class AppState extends ChangeNotifier {
     _notify();
     await _reschedule();
     await refresh();
+  }
+
+  /// Theme and alarm sound apply at once, without a rescan.
+  Future<void> setAppearance({String? accent, String? sound}) async {
+    if (accent != null) {
+      settings.accent = accent;
+      applyAccent(accent);
+    }
+    if (sound != null) {
+      settings.sound = sound;
+      alerts.sound = sound;
+    }
+    _notify();
+    await store.setJson('settings', settings.toJson());
+    if (sound != null) await _reschedule();
+  }
+
+  /// Full nation and alliance details, cached for five minutes.
+  Future<Profile> profile(int id) async {
+    final cached = _profiles[id];
+    if (cached != null && clock.now().difference(cached.$1).inMinutes < 5) return cached.$2;
+    final api = PnwApi(apiKey);
+    try {
+      final prices = await _scanner.prices(api);
+      final data = await api.query('profile', {
+        'ids': [id]
+      });
+      final rows = asRows(asMap(data['nations'])['data']);
+      if (rows.isEmpty) throw ApiException('That nation no longer exists.');
+      final result = Profile(rows.first, prices);
+      _profiles[id] = (clock.now(), result);
+      return result;
+    } finally {
+      api.close();
+    }
+  }
+
+  /// My own wars, for the stats tab.
+  Future<RaidStats> raidStats() async {
+    final api = PnwApi(apiKey);
+    try {
+      var mine = me;
+      if (mine == null) {
+        final account = asMap((await api.query('me'))['me']);
+        mine = Me.fromJson(asMap(account['nation']));
+      }
+      final prices = await _scanner.prices(api);
+      final data = await api.query('mine', {
+        'ids': [mine.id]
+      });
+      final rows = asRows(asMap(data['nations'])['data']);
+      return RaidStats(rows.isEmpty ? [] : warEntries(rows.first['wars'], mine.id, prices));
+    } finally {
+      api.close();
+    }
+  }
+
+  /// One fresh look at a single target. Updates its units, alliance and exit
+  /// time, and rings if it left beige early. Null if the nation is gone.
+  Future<Intel?> liveCheck(Target t) async {
+    final api = PnwApi(apiKey);
+    try {
+      final data = await api.query('live', {
+        'ids': [t.id]
+      });
+      final rows = asRows(asMap(data['nations'])['data']);
+      if (rows.isEmpty) return null;
+      final intel = Intel.fromApi(rows.first);
+      final now = clock.nowMs() ~/ 1000;
+      t
+        ..soldiers = intel.soldiers
+        ..tanks = intel.tanks
+        ..aircraft = intel.aircraft
+        ..ships = intel.ships
+        ..slots = intel.slots
+        ..allianceId = intel.allianceId
+        ..alliance = intel.alliance
+        ..allianceRank = asInt(asMap(rows.first['alliance'])['rank'])
+        ..position = asString(rows.first['alliance_position'])
+        ..lastActive = intel.lastActive ?? t.lastActive;
+      final before = t.exitUnix;
+      var leftEarly = false;
+      if (intel.turns > 0) {
+        final (exit, unsure) = exitTime(now, intel.turns, t.exitUnix);
+        t
+          ..exitUnix = exit
+          ..unconfirmed = unsure;
+      } else if (t.exitUnix > now + 60) {
+        t.exitUnix = now - 30;
+        leftEarly = true;
+      }
+      if (watch.containsKey(t.id)) {
+        watch[t.id] = t;
+        await _saveWatch();
+      }
+      if (t.exitUnix != before) await _reschedule();
+      if (leftEarly && !intel.vacation && !isBlocked(t)) {
+        await alerts.show(Alert(
+            id: _alertId(t.id, 3), atMs: now * 1000, title: '${t.name} left beige early', body: 'Open now.', loud: true));
+      }
+      _notify();
+      return intel;
+    } finally {
+      api.close();
+    }
   }
 
   Future<void> saveDnr(String text) async {
@@ -270,10 +384,13 @@ class AppState extends ChangeNotifier {
       final due = t.declareMs - (settings.leadMinutes * 60000).round();
       final key = '${t.id}:${t.exitUnix}';
       if (now >= due && now < t.declareMs && !isBlocked(t) && _posted.add(key)) {
-        if (!await postTarget(webhook, t, t.lootFor(me))) _posted.remove(key);
+        if (!await sendToDiscord(t)) _posted.remove(key);
       }
     }
   }
+
+  Future<bool> sendToDiscord(Target t) =>
+      postTarget(webhook, t, t.lootFor(me), odds: me == null ? null : t.oddsAgainst(me!), now: clock.now());
 
   void _notify() {
     if (!_disposed) notifyListeners();

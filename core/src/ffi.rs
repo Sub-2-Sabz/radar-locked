@@ -1,7 +1,7 @@
 //! C ABI. Keep signatures in sync with `app/lib/core/native.dart`
 //! and `python/radar_locked/core.py`.
 
-use crate::{combat, loot, turns};
+use crate::{battle, combat, loot, turns};
 
 #[no_mangle]
 pub extern "C" fn rl_exit_unix(now: i64, turns_left: u32) -> i64 {
@@ -68,4 +68,19 @@ pub extern "C" fn rl_loot_baseline(value: f64, policy: u8, ape: u8, war_type: u8
 #[no_mangle]
 pub extern "C" fn rl_loot_project(base: f64, policy: u8, ape: u8, war_type: u8) -> f64 {
     loot::project(base, policy, ape != 0, war_type)
+}
+
+#[no_mangle]
+pub extern "C" fn rl_outcome(p: f64, wins: u8) -> f64 {
+    battle::outcome(p, wins)
+}
+
+#[no_mangle]
+pub extern "C" fn rl_beige_chance(ground: f64, air: f64, naval: f64, maps: u32, resistance: u32) -> f64 {
+    battle::beige([ground, air, naval], maps, resistance).0
+}
+
+#[no_mangle]
+pub extern "C" fn rl_beige_move(ground: f64, air: f64, naval: f64, maps: u32, resistance: u32) -> u8 {
+    battle::beige([ground, air, naval], maps, resistance).1
 }
