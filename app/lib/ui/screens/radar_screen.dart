@@ -9,6 +9,9 @@ import '../widgets/ambient.dart';
 import '../widgets/motion.dart';
 import '../widgets/radar.dart';
 import '../widgets/target_card.dart';
+import '../widgets/update_card.dart';
+import '../widgets/warco_tip.dart';
+import 'defence_screen.dart';
 
 enum _Sort {
   soonest('Soonest'),
@@ -51,10 +54,116 @@ class _RadarScreenState extends State<RadarScreen> {
     return list..sort((a, b) => scores[b.id]!.compareTo(scores[a.id]!));
   }
 
+  /// The slivers for one Home card. Order and visibility come from Customize.
+  List<Widget> _card(BuildContext context, String card, List<Target> shown) {
+    final text = Theme.of(context).textTheme;
+    final targets = state.targets;
+    Widget boxed(Widget child) =>
+        SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: child));
+    switch (card) {
+      case 'radar':
+        return [
+                SliverToBoxAdapter(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 380),
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Radar(
+                          targets: targets,
+                          watched: state.watch.keys.toSet(),
+                          nowMs: state.clock.nowMs,
+                          hoursAhead: state.settings.hoursAhead,
+                          scanning: state.loading,
+                          onTap: (t) => openTarget(context, state, t),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        ];
+      case 'next':
+        final waiting = state.watch.values.where((t) => !state.isBlocked(t)).toList()
+          ..sort((a, b) => a.exitUnix.compareTo(b.exitUnix));
+        if (waiting.isEmpty) return const [];
+        return [
+          SliverToBoxAdapter(child: TargetCard(state: state, target: waiting.first, heroFlag: false)),
+        ];
+      case 'defence':
+        return [boxed(DefenceSummary(state: state))];
+      case 'warco':
+        return [
+          boxed(WarcoTip(
+              state: state,
+              cacheKey: 'home',
+              question: 'Give me the single most useful suggestion about my radar or defence right now.')),
+        ];
+      default:
+        return [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                    child: Text(
+                      state.scannedOnce ? '${targets.length} targets locked' : 'Scanning the beige bloc…',
+                      style: text.titleSmall?.copyWith(color: neon),
+                    ),
+                  ),
+                ),
+                if (targets.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Column(children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: TextFormField(
+                          initialValue: _query,
+                          onChanged: (v) => setState(() => _query = v),
+                          decoration: const InputDecoration(
+                              isDense: true, prefixIcon: Icon(Icons.search), hintText: 'Nation or alliance'),
+                        ),
+                      ),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                        child: Row(children: [
+                          for (final sort in _Sort.values)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(sort.label),
+                                selected: _sort == sort,
+                                onSelected: (_) => setState(() => _sort = sort),
+                              ),
+                            ),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                if (!state.scannedOnce && state.loading) const SliverToBoxAdapter(child: Skeleton()),
+                if (state.scannedOnce && targets.isEmpty)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'Nothing matches right now. Lower the minimum loot or look further ahead in Settings.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                SliverList.builder(
+                  itemCount: shown.length,
+                  itemBuilder: (_, i) => Entrance(
+                    key: ValueKey('${_sort.name}-${shown[i].id}'),
+                    index: i,
+                    child: TargetCard(state: state, target: shown[i]),
+                  ),
+                ),
+        ];
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final targets = state.targets;
     final shown = _shown();
     return RefreshIndicator(
       onRefresh: state.refresh,
@@ -110,80 +219,12 @@ class _RadarScreenState extends State<RadarScreen> {
               ),
             ),
           SliverToBoxAdapter(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 380),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Radar(
-                    targets: targets,
-                    watched: state.watch.keys.toSet(),
-                    nowMs: state.clock.nowMs,
-                    hoursAhead: state.settings.hoursAhead,
-                    scanning: state.loading,
-                    onTap: (t) => openTarget(context, state, t),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text(
-                state.scannedOnce ? '${targets.length} targets locked' : 'Scanning the beige bloc…',
-                style: text.titleSmall?.copyWith(color: neon),
-              ),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: UpdateCard(state: state),
             ),
           ),
-          if (targets.isNotEmpty)
-            SliverToBoxAdapter(
-              child: Column(children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: TextFormField(
-                    initialValue: _query,
-                    onChanged: (v) => setState(() => _query = v),
-                    decoration: const InputDecoration(
-                        isDense: true, prefixIcon: Icon(Icons.search), hintText: 'Nation or alliance'),
-                  ),
-                ),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                  child: Row(children: [
-                    for (final sort in _Sort.values)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(sort.label),
-                          selected: _sort == sort,
-                          onSelected: (_) => setState(() => _sort = sort),
-                        ),
-                      ),
-                  ]),
-                ),
-              ]),
-            ),
-          if (!state.scannedOnce && state.loading) const SliverToBoxAdapter(child: Skeleton()),
-          if (state.scannedOnce && targets.isEmpty)
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Nothing matches right now. Lower the minimum loot or look further ahead in Settings.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
-          SliverList.builder(
-            itemCount: shown.length,
-            itemBuilder: (_, i) => Entrance(
-              key: ValueKey('${_sort.name}-${shown[i].id}'),
-              index: i,
-              child: TargetCard(state: state, target: shown[i]),
-            ),
-          ),
+          for (final card in state.settings.home) ..._card(context, card, shown),
           const SliverToBoxAdapter(child: SizedBox(height: 16)),
         ],
       ),

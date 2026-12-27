@@ -66,6 +66,8 @@ class _SnipeScreenState extends State<SnipeScreen> with SingleTickerProviderStat
     } else if (beat != _beat && beat >= 0) {
       HapticFeedback.selectionClick();
     }
+    // Ten redraws a second are enough for a tenths countdown; 60 wasted battery.
+    if (now ~/ 100 == _now ~/ 100 && phase == _phase) return;
     setState(() {
       _now = now;
       _phase = phase;

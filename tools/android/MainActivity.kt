@@ -10,6 +10,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.FileProvider
+import java.io.File
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -24,6 +26,7 @@ import kotlin.math.abs
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        system(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "radarlocked/overlay")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -59,6 +62,38 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun system(engine: FlutterEngine) {
+        MethodChannel(engine.dartExecutor.binaryMessenger, "radarlocked/system")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "abis" -> result.success(Build.SUPPORTED_ABIS.toList())
+                    "cacheDir" -> result.success(cacheDir.absolutePath)
+                    "install" -> result.success(install(call.argument<String>("path") ?: ""))
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    /** Hands a downloaded update to Android's installer, which asks the user to confirm. */
+    private fun install(path: String): Boolean {
+        val apk = File(path).canonicalFile
+        val updates = File(cacheDir, "updates").canonicalFile
+        if (!apk.isFile || apk.parentFile != updates) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+            )
+            return false
+        }
+        val uri = FileProvider.getUriForFile(this, "$packageName.updates", apk)
+        startActivity(
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        return true
     }
 
     override fun onDestroy() {

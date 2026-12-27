@@ -13,9 +13,12 @@ void openTarget(BuildContext context, AppState state, Target target) =>
     Navigator.of(context).push(smoothRoute<void>(DetailScreen(state: state, target: target)));
 
 class TargetCard extends StatelessWidget {
-  const TargetCard({super.key, required this.state, required this.target});
+  const TargetCard({super.key, required this.state, required this.target, this.heroFlag = true});
   final AppState state;
   final Target target;
+
+  /// Off for a second copy of a target on one screen: Hero tags must be unique.
+  final bool heroFlag;
 
   @override
   Widget build(BuildContext context) {
@@ -23,22 +26,26 @@ class TargetCard extends StatelessWidget {
     final loot = target.lootFor(state.me);
     final text = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: compact ? 3 : 5),
       child: PressScale(
         child: Material(
           color: panel,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(corners),
             side: BorderSide(color: watched ? amber.withValues(alpha: 0.7) : panelLine),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => openTarget(context, state, target),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+              padding: EdgeInsets.fromLTRB(12, compact ? 6 : 12, 4, compact ? 6 : 12),
               child: Row(children: [
                 Column(children: [
-                  Hero(tag: 'flag-${target.id}', child: Flag(target.flag, width: 52, height: 35)),
+                  HeroMode(
+                    enabled: heroFlag,
+                    child: Hero(
+                        tag: heroFlag ? 'flag-${target.id}' : 'next-${target.id}', child: Flag(target.flag, width: 52, height: 35)),
+                  ),
                   const SizedBox(height: 6),
                   _Slots(target.slots),
                 ]),
@@ -52,7 +59,7 @@ class TargetCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: text.bodySmall?.copyWith(color: Colors.white60),
                     ),
-                    const SizedBox(height: 6),
+                    SizedBox(height: compact ? 2 : 6),
                     Text(money(loot), style: text.titleLarge?.merge(digits).copyWith(color: neon)),
                   ]),
                 ),

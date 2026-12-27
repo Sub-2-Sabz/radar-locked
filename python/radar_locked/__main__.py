@@ -10,6 +10,7 @@ from . import core
 from .api import Client
 from .discord import build_messages, post
 from .dnr import DnrList
+from .defence import new_attacks
 from .scan import Filters, scan
 
 
@@ -59,6 +60,11 @@ def main() -> int:
             time.sleep(1)  # stay under the webhook rate limit
         post(webhook, message)
     print(f"Alerted {len(targets)} target(s).")
+    if me and os.getenv("DEFENCE", "").lower() != "false":
+        rows = client.query("defence", {"ids": [int(me["id"])]})["nations"]["data"]
+        if rows and (message := new_attacks(rows[0], time.time())):
+            post(webhook, message)
+            print("Sent an under-attack alert.")
     return 0
 
 

@@ -11,10 +11,10 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(compact ? 12 : 16),
         decoration: BoxDecoration(
           color: panel,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(corners),
           border: Border.all(color: color ?? panelLine),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

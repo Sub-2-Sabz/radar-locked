@@ -10,9 +10,16 @@ BRAND = APP / "assets" / "brand"
 
 PERMISSIONS = [
     "INTERNET", "POST_NOTIFICATIONS", "USE_EXACT_ALARM", "SCHEDULE_EXACT_ALARM",
-    "USE_FULL_SCREEN_INTENT", "RECEIVE_BOOT_COMPLETED", "VIBRATE", "SYSTEM_ALERT_WINDOW",
+    "USE_FULL_SCREEN_INTENT", "RECEIVE_BOOT_COMPLETED", "VIBRATE", "SYSTEM_ALERT_WINDOW", "REQUEST_INSTALL_PACKAGES",
 ]
 RECEIVERS = """
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
         <receiver android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false"
@@ -30,6 +37,7 @@ android {
     compileOptions { isCoreLibraryDesugaringEnabled = true }
 }
 dependencies {
+    implementation("androidx.core:core:1.13.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
 """
@@ -78,6 +86,9 @@ def android() -> None:
         '<resources xmlns:tools="http://schemas.android.com/tools" '
         'tools:keep="@raw/*,@mipmap/ic_launcher" />\n', encoding="utf-8")
     overlay()
+    (res / "xml").mkdir(exist_ok=True)
+    (res / "xml" / "update_paths.xml").write_text(
+        '<paths><cache-path name="updates" path="updates/" /></paths>\n', encoding="utf-8")
     gradle = APP / "android" / "app" / "build.gradle.kts"
     text = gradle.read_text(encoding="utf-8")
     if "radar-locked:" not in text:
@@ -85,7 +96,7 @@ def android() -> None:
 
 
 def overlay() -> None:
-    """Swap in our MainActivity, which adds the floating countdown."""
+    """Swap in our MainActivity: the floating countdown and the update installer."""
     found = list((APP / "android" / "app" / "src" / "main").rglob("MainActivity.kt"))
     if len(found) != 1:
         sys.exit("patch failed: expected exactly one MainActivity.kt")

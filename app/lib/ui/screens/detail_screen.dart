@@ -14,6 +14,7 @@ import '../widgets/bar_chart.dart';
 import '../widgets/flag.dart';
 import '../widgets/motion.dart';
 import '../widgets/panel.dart';
+import '../widgets/warco_tip.dart';
 import 'simulator_screen.dart';
 import 'snipe_screen.dart';
 import 'super_lock_screen.dart';
@@ -102,6 +103,12 @@ class _DetailScreenState extends State<DetailScreen> {
           ),
         ),
       ]),
+      WarcoTip(
+        state: state,
+        cacheKey: 'target-${t.id}-${t.exitUnix}',
+        question: 'Should I hit nation id ${t.id}, and how?',
+      ),
+      _Notes(state: state, id: t.id),
       if (odds != null)
         Panel(title: 'MILITARY', children: [
           Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
@@ -205,6 +212,52 @@ class _DetailScreenState extends State<DetailScreen> {
         ),
         Text(label),
       ]);
+}
+
+/// Your own note and tags for this nation.
+class _Notes extends StatefulWidget {
+  const _Notes({required this.state, required this.id});
+  final AppState state;
+  final int id;
+  @override
+  State<_Notes> createState() => _NotesState();
+}
+
+class _NotesState extends State<_Notes> {
+  static const _tags = ['farm', 'risky', 'revenge', 'skip'];
+  late final _text = TextEditingController(text: widget.state.notes[widget.id]?.text ?? '');
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tags = widget.state.notes[widget.id]?.tags ?? const <String>[];
+    return Panel(title: 'MY NOTES', children: [
+      TextField(
+        controller: _text,
+        minLines: 1,
+        maxLines: 3,
+        decoration: const InputDecoration(hintText: 'Saved as you type', isDense: true),
+        onChanged: (v) => widget.state.setNote(widget.id, text: v),
+      ),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, children: [
+        for (final tag in _tags)
+          FilterChip(
+            label: Text(tag),
+            selected: tags.contains(tag),
+            onSelected: (on) => widget.state.setNote(widget.id, tags: [
+              ...tags.where((t) => t != tag),
+              if (on) tag,
+            ]),
+          ),
+      ]),
+    ]);
+  }
 }
 
 /// Their flag as a blurred backdrop, with the flag itself on top.

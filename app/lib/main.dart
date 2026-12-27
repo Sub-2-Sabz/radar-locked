@@ -28,6 +28,17 @@ class RadarLockedApp extends StatelessWidget {
         title: 'Radar Locked',
         debugShowCheckedModeBanner: false,
         theme: radarTheme(),
+        // Text size and animation level apply to every screen from here.
+        builder: (context, child) {
+          final media = MediaQuery.of(context);
+          return MediaQuery(
+            data: media.copyWith(
+              textScaler: TextScaler.linear(media.textScaler.scale(1) * state.settings.textScale),
+              disableAnimations: media.disableAnimations || state.settings.animation == 'off',
+            ),
+            child: child!,
+          );
+        },
         home: FutureBuilder<void>(
           future: starting,
           builder: (context, snapshot) {

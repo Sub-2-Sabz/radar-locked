@@ -19,7 +19,22 @@ class _AmbientState extends State<Ambient> with SingleTickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    reduceMotion(context) ? _drift.stop() : _drift.repeat();
+    _drive();
+  }
+
+  @override
+  void didUpdateWidget(Ambient old) {
+    super.didUpdateWidget(old);
+    _drive();
+  }
+
+  /// Calm and off modes draw no moving background at all.
+  void _drive() {
+    if (!ambientOn || reduceMotion(context)) {
+      _drift.stop();
+    } else if (!_drift.isAnimating) {
+      _drift.repeat();
+    }
   }
 
   @override
@@ -30,8 +45,8 @@ class _AmbientState extends State<Ambient> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
-        RepaintBoundary(child: CustomPaint(painter: _AmbientPainter(_drift, neon))),
-        widget.child,
+        if (ambientOn) RepaintBoundary(child: CustomPaint(painter: _AmbientPainter(_drift, neon))),
+        KeyedSubtree(key: const ValueKey('content'), child: widget.child),
       ]);
 }
 

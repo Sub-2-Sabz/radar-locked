@@ -1,0 +1,5 @@
+query Hostiles($ids: [Int]) {
+  alliances(id: $ids) {
+    data { id wars(active: true) { att_alliance_id def_alliance_id turns_left } }
+  }
+}

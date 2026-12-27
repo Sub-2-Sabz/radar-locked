@@ -1,11 +1,21 @@
 import 'json.dart';
 
+/// Home screen cards, in their default order.
+const homeCards = {
+  'radar': 'Radar',
+  'next': 'Next snipe',
+  'defence': 'Defence status',
+  'warco': 'Warco tip',
+  'targets': 'Target list',
+};
+
 class Settings {
   Settings();
 
   Settings.fromJson(Map<String, dynamic> j) {
     double d(String k, double fallback) => j[k] == null ? fallback : asDouble(j[k]);
     bool b(String k, bool fallback) => j[k] == null ? fallback : asBool(j[k]);
+    String s(String k, String fallback) => j[k] == null ? fallback : asString(j[k]);
     minLoot = d('minLoot', minLoot);
     lowRange = d('lowRange', lowRange);
     highRange = d('highRange', highRange);
@@ -17,10 +27,30 @@ class Settings {
     loudLoot = d('loudLoot', loudLoot);
     skipTreaties = b('skipTreaties', skipTreaties);
     discordAlerts = b('discordAlerts', discordAlerts);
-    accent = j['accent'] == null ? accent : asString(j['accent']);
-    sound = j['sound'] == null ? sound : asString(j['sound']);
+    accent = s('accent', accent);
+    sound = s('sound', sound);
     dnrUrl = asString(j['dnrUrl']);
-    note = j['note'] == null ? note : asString(j['note']);
+    note = s('note', note);
+    customHue = d('customHue', customHue);
+    amoled = b('amoled', amoled);
+    animation = s('animation', animation);
+    textScale = d('textScale', textScale).clamp(0.85, 1.3).toDouble();
+    corners = d('corners', corners).clamp(4, 30).toDouble();
+    compact = b('compact', compact);
+    mono = b('mono', mono);
+    final saved = [
+      if (j['home'] is List)
+        for (final card in j['home'] as List)
+          if (homeCards.containsKey(card)) '$card',
+    ];
+    if (j['home'] is List) home = saved;
+    autoUpdate = b('autoUpdate', autoUpdate);
+    provider = s('provider', provider);
+    model = s('model', model);
+    baseUrl = s('baseUrl', baseUrl);
+    warcoTips = b('warcoTips', warcoTips);
+    defenceAlerts = b('defenceAlerts', defenceAlerts);
+    enemies = s('enemies', enemies);
   }
 
   double minLoot = 8e6;
@@ -35,9 +65,37 @@ class Settings {
   bool skipTreaties = true;
   bool discordAlerts = false;
   String dnrUrl = '';
+  String note = 'Inactivity raid, DM for peace';
   String accent = 'radar';
   String sound = 'radar_alarm';
-  String note = 'Inactivity raid, DM for peace';
+
+  // Look
+  double customHue = 200;
+  bool amoled = false;
+  String animation = 'full'; // full, calm or off
+  double textScale = 1;
+  double corners = 20;
+  bool compact = false;
+  bool mono = false;
+  List<String> home = homeCards.keys.toList();
+
+  // Updates, Warco and defence
+  bool autoUpdate = true;
+  String provider = 'gemini';
+  String model = '';
+  String baseUrl = 'https://api.openai.com/v1';
+  bool warcoTips = true;
+  bool defenceAlerts = true;
+
+  /// Extra hostile alliance IDs, separated by commas.
+  String enemies = '';
+
+  List<int> get enemyIds => [
+        for (final part in enemies.split(RegExp(r'[,\s]+')))
+          if (int.tryParse(part) case final id? when id > 0) id,
+      ];
+
+  Settings copy() => Settings.fromJson(toJson());
 
   Map<String, dynamic> toJson() => {
         'minLoot': minLoot,
@@ -52,8 +110,23 @@ class Settings {
         'skipTreaties': skipTreaties,
         'discordAlerts': discordAlerts,
         'dnrUrl': dnrUrl,
+        'note': note,
         'accent': accent,
         'sound': sound,
-        'note': note,
+        'customHue': customHue,
+        'amoled': amoled,
+        'animation': animation,
+        'textScale': textScale,
+        'corners': corners,
+        'compact': compact,
+        'mono': mono,
+        'home': home,
+        'autoUpdate': autoUpdate,
+        'provider': provider,
+        'model': model,
+        'baseUrl': baseUrl,
+        'warcoTips': warcoTips,
+        'defenceAlerts': defenceAlerts,
+        'enemies': enemies,
       };
 }

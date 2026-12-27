@@ -1,0 +1,8 @@
+query Threats($alliances: [Int], $min: Float, $max: Float) {
+  nations(alliance_id: $alliances, min_score: $min, max_score: $max, vmode: false, first: 100) {
+    data {
+      id nation_name score flag soldiers tanks aircraft ships last_active alliance_position
+      alliance { name }
+    }
+  }
+}

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from radar_locked import core
 from radar_locked.api import ApiError, Client, QUERIES
+from radar_locked.defence import new_attacks
 from radar_locked.discord import build_messages, clean, embed, embed_size, money
 from radar_locked.dnr import DnrList
 from radar_locked.scan import Filters, Target, eligible, last_loot, scan
@@ -119,6 +120,21 @@ class OddsTests(unittest.TestCase):
         self.assertEqual(scan(FakeClient([mine], wars), Filters(min_loot=1), DnrList(), NOW, me=me), [])
 
 
+class DefenceTests(unittest.TestCase):
+    def test_only_new_incoming_wars(self):
+        def war(defender, date):
+            return {"att_id": "9", "def_id": defender, "date": date, "attacker": {"nation_name": "@x", "tanks": 1200}}
+
+        mine = {"id": "1", "wars": [war("1", "2026-12-26T04:00:00+00:00"), war("2", "2026-12-26T04:00:00+00:00"),
+                                    war("1", "2026-12-25T04:00:00+00:00")]}
+        message = new_attacks(mine, NOW)
+        text = message["embeds"][0]["description"]
+        self.assertEqual(text.count("declared"), 1)
+        self.assertIn("1,200", text)
+        self.assertNotIn("@", text)
+        self.assertIsNone(new_attacks({"id": "1", "wars": []}, NOW))
+
+
 class ApiTests(unittest.TestCase):
     def test_retries_rate_limit_and_hides_key(self):
         calls = []
@@ -135,7 +151,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
 
     def test_queries_exist(self):
-        for name in ("me", "prices", "treaties", "beige", "wars", "live", "profile", "mine"):
+        for name in ("me", "prices", "treaties", "beige", "wars", "live", "profile", "mine", "defence"):
             text = (QUERIES / f"{name}.graphql").read_text()
             self.assertEqual(text.count("{"), text.count("}"), name)
 

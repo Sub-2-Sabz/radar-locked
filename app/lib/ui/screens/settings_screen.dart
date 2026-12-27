@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../app_state.dart';
 import '../../data/settings.dart';
-import '../../services/alerts.dart';
 import '../format.dart';
 import '../theme.dart';
 
@@ -17,11 +16,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final Settings s = Settings.fromJson(widget.state.settings.toJson());
   late final _webhook = TextEditingController(text: widget.state.webhook);
   late final _note = TextEditingController(text: s.note);
+  late final _enemies = TextEditingController(text: s.enemies);
 
   @override
   void dispose() {
     _webhook.dispose();
     _note.dispose();
+    _enemies.dispose();
     super.dispose();
   }
 
@@ -59,38 +60,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Text('API calls today: ${state.apiUsed} of ${state.apiLimit}',
                 style: const TextStyle(color: Colors.white54)),
           ),
-        _title('Look and sound'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final entry in accents.entries)
-              ChoiceChip(
-                avatar: CircleAvatar(backgroundColor: entry.value.$2),
-                showCheckmark: false,
-                label: Text(entry.value.$1),
-                selected: s.accent == entry.key,
-                onSelected: (_) {
-                  setState(() => s.accent = entry.key);
-                  state.setAppearance(accent: entry.key);
-                },
-              ),
-          ]),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-          child: Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final entry in Alerts.sounds.entries)
-              ChoiceChip(
-                label: Text(entry.value),
-                selected: s.sound == entry.key,
-                onSelected: (_) async {
-                  setState(() => s.sound = entry.key);
-                  await state.setAppearance(sound: entry.key);
-                  await state.alerts.preview();
-                },
-              ),
-          ]),
-        ),
         _title('Targets'),
         _slider('Minimum loot', s.minLoot, 0, 50e6, 50, money, (v) => s.minLoot = v),
         _slider('Look ahead', s.hoursAhead, 2, 72, 35, (v) => '${v.round()} h', (v) => s.hoursAhead = v),
@@ -124,6 +93,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: const Text('Check alarm permissions'),
           ),
         ),
+        _title('Defence'),
+        SwitchListTile(
+          title: const Text('Alarm when someone declares on me'),
+          value: s.defenceAlerts,
+          onChanged: (v) => setState(() => s.defenceAlerts = v),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: TextField(
+            controller: _enemies,
+            decoration: const InputDecoration(
+              labelText: 'Extra hostile alliance IDs',
+              helperText: 'Separate with commas. Alliances at war with yours are found automatically.',
+              helperMaxLines: 2,
+            ),
+          ),
+        ),
         _title('Discord and war note'),
         SwitchListTile(
           title: const Text('Post watched targets while the app is open'),
@@ -150,11 +136,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
               FocusScope.of(context).unfocus();
               final messenger = ScaffoldMessenger.of(context);
               // The shared-list link is edited on its own screen.
-              s
-                ..note = _note.text.trim()
-                ..dnrUrl = state.settings.dnrUrl;
+              // Only this screen's fields: look and Warco settings are saved elsewhere.
+              final next = state.settings.copy()
+                ..minLoot = s.minLoot
+                ..hoursAhead = s.hoursAhead
+                ..lowRange = s.lowRange
+                ..highRange = s.highRange
+                ..includeMembers = s.includeMembers
+                ..memberIdleDays = s.memberIdleDays
+                ..skipTopAlliances = s.skipTopAlliances
+                ..skipTreaties = s.skipTreaties
+                ..leadMinutes = s.leadMinutes
+                ..loudLoot = s.loudLoot
+                ..defenceAlerts = s.defenceAlerts
+                ..discordAlerts = s.discordAlerts
+                ..enemies = _enemies.text.trim()
+                ..note = _note.text.trim();
               messenger.showSnackBar(const SnackBar(content: Text('Saved')));
-              await state.saveSettings(Settings.fromJson(s.toJson()), newWebhook: _webhook.text);
+              await state.saveSettings(next, newWebhook: _webhook.text);
             },
             child: const Text('Save'),
           ),

@@ -6,12 +6,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:radar_locked/core/native.dart';
 import 'package:radar_locked/data/dnr.dart';
 import 'package:radar_locked/data/insights.dart';
+import 'package:radar_locked/data/library.dart';
+import 'package:radar_locked/data/warco/actions.dart';
+import 'package:radar_locked/data/warco/providers.dart';
 import 'package:radar_locked/data/models.dart';
 import 'package:radar_locked/data/scanner.dart';
 import 'package:radar_locked/data/settings.dart';
 import 'package:radar_locked/services/discord.dart';
+import 'package:radar_locked/services/updater.dart';
 import 'package:radar_locked/ui/format.dart';
 import 'package:radar_locked/ui/screens/snipe_screen.dart';
+import 'package:radar_locked/version.dart';
 
 void main() {
   test('do-not-raid list matches the shared cases', () {
@@ -119,6 +124,65 @@ void main() {
     expect((back.flag, back.allianceAcronym, back.allianceRank), ('https://x/f.png', 'AC', 4));
     final embed = targetEmbed(back, 1e7, now: DateTime.utc(2026, 12, 26));
     expect((embed['thumbnail'] as Map)['url'], 'https://x/f.png');
+  });
+
+  test('app version matches pubspec and has release notes', () {
+    expect(File('pubspec.yaml').readAsStringSync(), contains('version: $appVersion+'));
+    expect(File('assets/CHANGELOG.md').readAsStringSync(), contains('## $appVersion\n'));
+  });
+
+  test('update picks the newest matching release', () {
+    Map<String, dynamic> release(String tag, {String host = 'github.com', bool pre = false}) => {
+          'tag_name': tag,
+          'prerelease': pre,
+          'assets': [
+            {
+              'name': 'radar-locked-linux-x64.tar.gz',
+              'digest': 'sha256:abc',
+              'size': 5,
+              'browser_download_url': 'https://$host/Sub-2-Sabz/radar-locked/releases/download/$tag/x',
+            }
+          ],
+        };
+    final found = newestRelease(
+        [release('v3.1.0'), release('v3.2.0'), release('v4.0.0', pre: true), release('rlra900')],
+        '3.0.0',
+        assetName('linux', const []));
+    expect((found!.version, found.asset!.sha256), ('3.2.0', 'abc'));
+    expect(newestRelease([release('v3.0.0')], '3.0.0', 'x'), isNull);
+    expect(
+        newestRelease([release('v3.1.0', host: 'evil.example')], '3.0.0', assetName('linux', const []))!.asset, isNull);
+    expect(assetName('android', const ['armeabi-v7a']), 'radar-locked-android-armeabi-v7a.apk');
+    expect(compareVersions('3.10.0', '3.9.9'), greaterThan(0));
+  });
+
+  test('Warco proposals are limited and clamped', () {
+    final (text, actions) = splitReply('Do this\n```action\n{"type":"filters","minLoot":9e12}\n```\n'
+        '```action\n{"type":"declare_war","nation_id":1}\n```\n```action\nnot json\n```');
+    expect(text, 'Do this');
+    expect(actions.length, 1);
+    expect((actions.single as SetFilters).values['minLoot'], 100000000);
+  });
+
+  test('Warco requests keep the key out of the address', () {
+    for (final kind in AiKind.values) {
+      final ai = AiProvider(kind, 'SECRET', baseUrl: 'https://api.openai.com/v1/');
+      final (uri, body) = ai.request('rules', const [ChatMessage(false, 'old'), ChatMessage(true, 'hi')]);
+      expect(uri.scheme, 'https');
+      expect('$uri ${jsonEncode(body)}', isNot(contains('SECRET')));
+      expect(jsonEncode(body), isNot(contains('old')));
+      ai.close();
+    }
+    expect(() => AiProvider(AiKind.openai, 'k', baseUrl: 'http://x').request('s', const []),
+        throwsA(isA<AiException>()));
+  });
+
+  test('backups round-trip without secrets', () {
+    final text = encodeBackup(
+        settings: Settings()..accent = 'gold', dnr: 'nation:1', notes: {7: const Note('hi', ['farm'])}, presets: {});
+    final b = Backup.parse(text);
+    expect((b.settings.accent, b.dnr, b.notes[7]!.tags.single), ('gold', 'nation:1', 'farm'));
+    expect(() => Backup.parse('{}'), throwsFormatException);
   });
 
   test('snipe phases', () {

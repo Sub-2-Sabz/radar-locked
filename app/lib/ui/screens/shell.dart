@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../app_state.dart';
 import '../widgets/ambient.dart';
-import 'dnr_screen.dart';
+import 'defence_screen.dart';
+import 'more_screen.dart';
 import 'radar_screen.dart';
-import 'settings_screen.dart';
-import 'stats_screen.dart';
+import 'warco_screen.dart';
 import 'watchlist_screen.dart';
 
 class Shell extends StatefulWidget {
@@ -18,11 +18,11 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   static const _tabs = [
-    (Icons.radar, 'Radar'),
-    (Icons.notifications_active_outlined, 'Watchlist'),
-    (Icons.bar_chart, 'Stats'),
-    (Icons.shield_outlined, 'No raid'),
-    (Icons.tune, 'Settings'),
+    (Icons.radar, 'Home'),
+    (Icons.notifications_active_outlined, 'Watch'),
+    (Icons.auto_awesome, 'Warco'),
+    (Icons.security, 'Defence'),
+    (Icons.menu, 'More'),
   ];
 
   @override
@@ -51,9 +51,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     final page = switch (index) {
       0 => RadarScreen(state: state),
       1 => WatchlistScreen(state: state),
-      2 => StatsScreen(state: state),
-      3 => DnrScreen(state: state),
-      _ => SettingsScreen(state: state),
+      2 => WarcoScreen(state: state),
+      3 => DefenceScreen(state: state),
+      _ => MoreScreen(state: state),
     };
     final body = SafeArea(
       child: AnimatedSwitcher(

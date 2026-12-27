@@ -84,6 +84,8 @@ class _SuperLockScreenState extends State<SuperLockScreen> with TickerProviderSt
     final now = widget.state.clock.nowMs();
     final phase = Phase.at(t.declareMs - now);
     if (phase != _phase) phase == Phase.declare ? HapticFeedback.heavyImpact() : HapticFeedback.mediumImpact();
+    // Ten redraws a second are enough for a tenths countdown; 60 wasted battery.
+    if (now ~/ 100 == _now ~/ 100 && phase == _phase) return;
     setState(() {
       _now = now;
       _phase = phase;

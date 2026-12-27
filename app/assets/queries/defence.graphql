@@ -1,0 +1,11 @@
+query Defence($ids: [Int]) {
+  nations(id: $ids, first: 1) {
+    data {
+      id score alliance_id beige_turns
+      wars(status: ACTIVE) {
+        id date att_id def_id turns_left att_resistance def_resistance att_points def_points
+        attacker { nation_name score flag soldiers tanks aircraft ships alliance { name } }
+      }
+    }
+  }
+}

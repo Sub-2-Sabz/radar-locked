@@ -21,6 +21,7 @@ jobs:
           PNW_API_KEY: ${{ secrets.PNW_API_KEY }}
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
           DNR_URL: ${{ secrets.DNR_URL }}
+          DEFENCE: ${{ vars.DEFENCE }}
           MIN_LOOT: ${{ vars.MIN_LOOT }}
           MIN_SCORE: ${{ vars.MIN_SCORE }}
           MAX_SCORE: ${{ vars.MAX_SCORE }}
