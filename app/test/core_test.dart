@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:radar_locked/core/native.dart';
+import 'package:radar_locked/data/attack_plan.dart';
 import 'package:radar_locked/data/dnr.dart';
 import 'package:radar_locked/data/insights.dart';
 import 'package:radar_locked/data/library.dart';
@@ -183,6 +184,41 @@ void main() {
     final b = Backup.parse(text);
     expect((b.settings.accent, b.dnr, b.notes[7]!.tags.single), ('gold', 'nation:1', 'farm'));
     expect(() => Backup.parse('{}'), throwsFormatException);
+  });
+
+  test('attack plan uses the fewest MAPs and times each attack', () {
+    final me = Me.fromJson({'id': 1, 'soldiers': 100000, 'tanks': 1000, 'aircraft': 1000, 'ships': 100});
+    const nowMs = 1798261200000; // 05:00 UTC
+    final plan = planWar({
+      'id': 5,
+      'att_id': '1',
+      'def_id': '9',
+      'att_points': 6,
+      'def_resistance': 100,
+      'turns_left': 60,
+      'defender': {'nation_name': 'Them'},
+    }, me, nowMs);
+    expect(plan.averageMaps, 29);
+    expect(plan.steps.fold<int>(0, (sum, s) => sum + attackCosts[s.kind]), 29);
+    expect(plan.steps.first.turns, 0);
+    expect(plan.steps.last.turns, 23);
+    expect(plan.steps.last.resistanceAfter, 0);
+    expect(plan.finishes, isTrue);
+    expect(plan.steps.last.atMs, greaterThan(nowMs));
+  });
+
+  test('old settings are widened once', () {
+    final old = Settings.fromJson({'minLoot': 8000000, 'hoursAhead': 24});
+    expect((old.minLoot, old.hoursAhead), (3e6, 144));
+    final kept = Settings.fromJson((Settings()..hoursAhead = 12).toJson());
+    expect(kept.hoursAhead, 12);
+  });
+
+  test('loot estimate', () {
+    final now = DateTime.utc(2026, 12, 30);
+    final (value, confidence) = estimateLoot([(base: 100.0, date: DateTime.utc(2026, 12, 28))], DateTime.utc(2026, 12, 1), now);
+    expect((value, confidence), (90.0, 2));
+    expect(estimateLoot(const [], null, now), (null, 0));
   });
 
   test('snipe phases', () {

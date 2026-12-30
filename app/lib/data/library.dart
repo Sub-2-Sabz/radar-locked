@@ -9,7 +9,7 @@ import 'settings.dart';
 /// The filter part of the settings, which a preset stores.
 const presetKeys = [
   'minLoot', 'lowRange', 'highRange', 'hoursAhead', 'includeMembers', //
-  'memberIdleDays', 'skipTopAlliances', 'skipTreaties',
+  'memberIdleDays', 'skipTopAlliances', 'skipTreaties', 'openTargets',
 ];
 
 Map<String, dynamic> presetOf(Settings s) {
@@ -18,6 +18,7 @@ Map<String, dynamic> presetOf(Settings s) {
 }
 
 Settings applyPreset(Settings current, Map<String, dynamic> preset) => Settings.fromJson({
+      // [current] carries the settings version, so old presets are not re-widened.
       ...current.toJson(),
       for (final k in presetKeys)
         if (preset[k] != null) k: preset[k],

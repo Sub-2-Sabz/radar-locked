@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'data/api.dart';
+import 'data/attack_plan.dart';
 import 'data/defence.dart';
 import 'data/library.dart';
 import 'data/dnr.dart';
@@ -31,6 +32,12 @@ class AppState extends ChangeNotifier {
   final updater = Updater();
 
   Defence? defence;
+  List<WarPlan> plans = [];
+  List<Alert> _attackAlerts = [];
+
+  /// Targets you added yourself, by nation ID.
+  List<int> customIds = [];
+  List<Target> custom = [];
   Map<int, Note> notes = {};
   Map<String, Map<String, dynamic>> presets = {};
   Release? update;
@@ -90,6 +97,18 @@ class AppState extends ChangeNotifier {
         if (int.tryParse(e.key) case final id?) id: Note.fromJson(asMap(e.value)),
     };
     presets = {for (final e in asMap(store.json('presets') ?? starterPresets).entries) e.key: asMap(e.value)};
+    customIds = [for (final id in (store.json('customIds') as List?) ?? const []) asInt(id)];
+    custom = [for (final row in asRows(store.json('custom'))) Target.fromJson(row)];
+    // Keep attack reminders alive even if the first refresh fails.
+    _attackAlerts = [
+      for (final row in asRows(store.json('attackAlerts')))
+        Alert(
+            id: asInt(row['id']),
+            atMs: asInt(row['at']),
+            title: asString(row['title']),
+            body: asString(row['body']),
+            loud: false),
+    ];
     await warco.init();
     await alerts.init();
     _auto = Timer.periodic(const Duration(minutes: 10), (_) => refresh());
@@ -108,6 +127,9 @@ class AppState extends ChangeNotifier {
     me = null;
     targets = [];
     defence = null;
+    plans = [];
+    _attackAlerts = [];
+    await store.setJson('attackAlerts', []);
     _profiles.clear();
     scannedOnce = false;
     await store.setSecret('apiKey', apiKey);
@@ -255,6 +277,7 @@ class AppState extends ChangeNotifier {
     });
     final rows = asRows(asMap(data['nations'])['data']);
     if (rows.isEmpty) return;
+    await _planAttacks(rows.first, mine); // first, so a later failure cannot lose reminders
     final wars = incomingWars(rows.first, mine.id);
 
     final hostile = settings.enemyIds.toSet();
@@ -449,6 +472,12 @@ class AppState extends ChangeNotifier {
       if (nation.isEmpty) throw ApiException('That API key has no nation.');
       final mine = Me.fromJson(nation);
       me = mine;
+      try {
+        await _refreshDefence(api, mine);
+        await _reschedule();
+      } on ApiException catch (e) {
+        error = 'War data did not load: ${e.message}';
+      }
       final found = await _scanner.scan(
         api: api,
         me: mine,
@@ -465,9 +494,9 @@ class AppState extends ChangeNotifier {
       _dropBlocked(); // the list may have changed during the scan
       await _refreshWatch(api);
       try {
-        await _refreshDefence(api, mine);
+        await _refreshCustom(api);
       } on ApiException catch (e) {
-        error = 'Targets loaded, but defence did not: ${e.message}';
+        error = 'Your own targets did not load: ${e.message}';
       }
       scannedOnce = true;
       updated = clock.now();
@@ -486,6 +515,111 @@ class AppState extends ChangeNotifier {
       _again = false;
       await refresh();
     }
+  }
+
+  /// Schedules a reminder for every attack in every offensive war.
+  Future<void> _planAttacks(Map<String, dynamic> nation, Me mine) async {
+    final now = clock.nowMs();
+    plans = planWars(nation, mine, now);
+    final list = <Alert>[];
+    final shown = {for (final k in (store.json('readyShown') as List?) ?? const []) '$k'};
+    final ready = <String>[];
+    for (final plan in settings.attackReminders ? plans : const <WarPlan>[]) {
+      final base = 1100000000 + (plan.warId % 10000000) * 20;
+      for (final (i, step) in plan.steps.indexed) {
+        final title = '${attackNames[step.kind]}: ${plan.name}';
+        if (step.turns == 0) continue;
+        if (step.turns >= plan.turnsLeft) break;
+        list.add(Alert(
+            id: base + i,
+            atMs: step.atMs,
+            title: title,
+            body: 'Attack ${i + 1} of ${plan.steps.length}: you have the ${attackCosts[step.kind]} MAPs for it.',
+            loud: false));
+      }
+      if (plan.steps.isNotEmpty && plan.steps.first.turns == 0) {
+        final key = '${plan.warId}:${plan.resistance}';
+        ready.add(key);
+        if (!shown.contains(key)) {
+          await alerts.show(Alert(
+              id: base + 19,
+              atMs: now,
+              title: '${attackNames[plan.steps.first.kind]}: ${plan.name}',
+              body: 'You have enough MAPs now.',
+              loud: false));
+        }
+      }
+    }
+    _attackAlerts = list;
+    await store.setJson('readyShown', ready);
+    await store.setJson('attackAlerts', [
+      for (final a in list) {'id': a.id, 'at': a.atMs, 'title': a.title, 'body': a.body},
+    ]);
+  }
+
+  Future<void> _refreshCustom(PnwApi api) async {
+    if (customIds.isEmpty) {
+      custom = [];
+      return;
+    }
+    final data = await api.query('find_id', {'ids': customIds});
+    final now = clock.now();
+    final nowUnix = now.millisecondsSinceEpoch ~/ 1000;
+    final previous = {for (final t in custom) t.id: t.exitUnix};
+    final list = <Target>[];
+    for (final row in asRows(asMap(data['nations'])['data'])) {
+      final turns = asInt(row['beige_turns']);
+      final (exit, unsure) = turns > 0 ? exitTime(nowUnix, turns, previous[asInt(row['id'])]) : (0, false);
+      list.add(Target.fromApi(row, exitUnix: exit, unconfirmed: unsure));
+    }
+    await _scanner.lookUp(api, list, now);
+    final prices = await _scanner.prices(api);
+    for (final t in list) {
+      _scanner.applyLoot(t, prices, now);
+    }
+    custom = list;
+    await store.setJson('custom', [for (final t in custom) t.toJson()]);
+  }
+
+  /// Nations matching a name, leader name or ID, for adding to your list.
+  Future<List<Target>> findNations(String query, {required bool byLeader}) async {
+    final text = query.trim();
+    if (text.isEmpty) return const [];
+    final id = int.tryParse(text.replaceFirst(RegExp(r'^.*nation/id='), ''));
+    final api = PnwApi(apiKey);
+    try {
+      final data = id != null
+          ? await api.query('find_id', {
+              'ids': [id]
+            })
+          : await api.query(byLeader ? 'find_leader' : 'find_name', {
+              'names': [text]
+            });
+      return [
+        for (final row in asRows(asMap(data['nations'])['data'])) Target.fromApi(row, exitUnix: 0),
+      ];
+    } finally {
+      api.close();
+    }
+  }
+
+  /// False if the nation is protected by your do-not-raid list.
+  Future<bool> addCustom(Target t) async {
+    if (isBlocked(t)) return false;
+    if (!customIds.contains(t.id)) {
+      customIds.add(t.id);
+      await store.setJson('customIds', customIds);
+    }
+    await refresh();
+    return true;
+  }
+
+  Future<void> removeCustom(int id) async {
+    customIds.remove(id);
+    custom.removeWhere((t) => t.id == id);
+    _notify();
+    await store.setJson('customIds', customIds);
+    await store.setJson('custom', [for (final t in custom) t.toJson()]);
   }
 
   Future<void> _refreshWatch(PnwApi api) async {
@@ -511,7 +645,7 @@ class AppState extends ChangeNotifier {
         ..alliance = asString(alliance['name'])
         ..allianceRank = asInt(alliance['rank'])
         ..position = asString(row['alliance_position']);
-      if (current != null) {
+      if (current != null && !current.isOpen) {
         watch[id] = current;
       } else if (turns > 0) {
         final (exit, unsure) = exitTime(now ~/ 1000, turns, old.exitUnix);
@@ -532,6 +666,7 @@ class AppState extends ChangeNotifier {
   Future<void> _saveWatch() => store.setJson('watch', [for (final t in watch.values) t.toJson()]);
 
   Future<void> toggleWatch(Target t) async {
+    if (t.isOpen && !watch.containsKey(t.id)) return; // nothing to wait for
     if (watch.remove(t.id) == null) {
       watch[t.id] = t;
       await alerts.requestPermissions();
@@ -565,6 +700,7 @@ class AppState extends ChangeNotifier {
             body: 'Complete it about 20 seconds before you declare.',
             loud: false));
     }
+    if (settings.attackReminders) list.addAll(_attackAlerts);
     return alerts.schedule(list);
   }
 

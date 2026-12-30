@@ -80,11 +80,12 @@ def idle_days(stamp: str | None, now: float) -> float:
     return max(0.0, (now - seen.timestamp()) / 86400)
 
 
-def last_loot(nation: dict, prices: list[float]) -> float | None:
-    """Plain-raid value of what was taken in the nation's latest defeat."""
+def defeats(nation: dict, prices: list[float]) -> list[tuple[float, str]]:
+    """Plain-raid value and date of up to the two latest defeats."""
     me = str(nation["id"])
     wars = sorted(nation.get("recent") or [],
                   key=lambda w: w.get("end_date") or w.get("date") or "", reverse=True)
+    found: list[tuple[float, str]] = []
     for war in wars:
         winner = str(war.get("winner_id") or "0")
         if winner == me:
@@ -100,14 +101,38 @@ def last_loot(nation: dict, prices: list[float]) -> float | None:
         else:
             value = float(war.get("att_money_looted" if side == "attacker" else "def_money_looted") or 0)
         looter = war.get(side) or {}
-        return core.loot_baseline(
+        found.append((core.loot_baseline(
             value,
             POLICIES.get(looter.get("war_policy"), 0),
             int(bool(looter.get("advanced_pirate_economy"))),
             WAR_TYPES.get(war.get("war_type"), 2),
             int(side == "attacker"),
-        )
-    return None
+        ), war.get("end_date") or war.get("date") or ""))
+        if len(found) == 2:
+            break
+    return found
+
+
+def last_loot(nation: dict, prices: list[float]) -> float | None:
+    """What was taken in the latest defeat."""
+    found = defeats(nation, prices)
+    return found[0][0] if found else None
+
+
+def estimate_loot(nation: dict, prices: list[float], now: float) -> float | None:
+    """Expected loot today: same model as the app."""
+    found = defeats(nation, prices)
+    if not found:
+        return None
+    last, date = found[0]
+    since = idle_days(date, now)
+    if len(found) == 1:
+        return core.loot_predict(last, 0, 0, since)
+    prev, prev_date = found[1]
+    return core.loot_predict(last, prev, max(0.0, idle_days(prev_date, now) - since), since)
+
+
+
 
 
 def eligible(nation: dict, filters: Filters, dnr: DnrList, now: float) -> bool:
@@ -150,7 +175,7 @@ def scan(client: Client, filters: Filters, dnr: DnrList, now: float | None = Non
         data = client.query("wars", {"ids": ids[start:start + 25]})["nations"]["data"]
         for row in data:
             nation = by_id[int(row["id"])]
-            loot = last_loot(row, prices)
+            loot = estimate_loot(row, prices, now)
             defending = sum(1 for w in row.get("active") or []
                             if str(w.get("def_id")) == str(row["id"]) and (w.get("turns_left") or 0) > 0)
             if defending >= 3 or (filters.min_loot and (loot or 0) < filters.min_loot):

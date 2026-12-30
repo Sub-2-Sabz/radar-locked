@@ -62,10 +62,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         _title('Targets'),
         _slider('Minimum loot', s.minLoot, 0, 50e6, 50, money, (v) => s.minLoot = v),
-        _slider('Look ahead', s.hoursAhead, 2, 72, 35, (v) => '${v.round()} h', (v) => s.hoursAhead = v),
+        _slider('Look ahead', s.hoursAhead, 2, 144, 71, (v) => '${v.round()} h', (v) => s.hoursAhead = v),
         _slider('Lowest score (× yours)', s.lowRange, 0.5, 1, 10, (v) => v.toStringAsFixed(2), (v) => s.lowRange = v),
         _slider(
             'Highest score (× yours)', s.highRange, 1.25, 2.5, 25, (v) => v.toStringAsFixed(2), (v) => s.highRange = v),
+        SwitchListTile(
+          title: const Text('Show nations open to attack now'),
+          subtitle: const Text('Not on beige, with a free defence slot'),
+          value: s.openTargets,
+          onChanged: (v) => setState(() => s.openTargets = v),
+        ),
         SwitchListTile(
           title: const Text('Include alliance members'),
           subtitle: const Text('Off: only applicants and nations with no alliance'),
@@ -84,6 +90,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onChanged: (v) => setState(() => s.skipTreaties = v),
         ),
         _title('Alarms'),
+        SwitchListTile(
+          title: const Text('Remind me of every attack in my wars'),
+          subtitle: const Text('Rings when you have the MAPs for the next one'),
+          value: s.attackReminders,
+          onChanged: (v) => setState(() => s.attackReminders = v),
+        ),
         _slider('Warn me before', s.leadMinutes, 1, 30, 29, (v) => '${v.round()} min', (v) => s.leadMinutes = v),
         _slider('Loud alarm from', s.loudLoot, 0, 100e6, 100, money, (v) => s.loudLoot = v),
         Padding(
@@ -149,6 +161,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ..leadMinutes = s.leadMinutes
                 ..loudLoot = s.loudLoot
                 ..defenceAlerts = s.defenceAlerts
+                ..openTargets = s.openTargets
+                ..attackReminders = s.attackReminders
                 ..discordAlerts = s.discordAlerts
                 ..enemies = _enemies.text.trim()
                 ..note = _note.text.trim();

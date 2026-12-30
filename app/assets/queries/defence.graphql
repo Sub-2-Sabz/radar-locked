@@ -4,7 +4,9 @@ query Defence($ids: [Int]) {
       id score alliance_id beige_turns
       wars(status: ACTIVE) {
         id date att_id def_id turns_left att_resistance def_resistance att_points def_points
+        ground_control air_superiority
         attacker { nation_name score flag soldiers tanks aircraft ships alliance { name } }
+        defender { nation_name flag soldiers tanks aircraft ships population }
       }
     }
   }

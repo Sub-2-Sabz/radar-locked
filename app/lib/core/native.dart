@@ -40,7 +40,13 @@ class Core {
         beigeChance = lib.lookupFunction<Double Function(Double, Double, Double, Uint32, Uint32),
             double Function(double, double, double, int, int)>('rl_beige_chance'),
         beigeMove = lib.lookupFunction<Uint8 Function(Double, Double, Double, Uint32, Uint32),
-            int Function(double, double, double, int, int)>('rl_beige_move');
+            int Function(double, double, double, int, int)>('rl_beige_move'),
+        fastMaps = lib.lookupFunction<Double Function(Double, Double, Double, Uint32),
+            double Function(double, double, double, int)>('rl_fast_maps'),
+        fastMove = lib.lookupFunction<Uint8 Function(Double, Double, Double, Uint32),
+            int Function(double, double, double, int)>('rl_fast_move'),
+        lootPredict = lib.lookupFunction<Double Function(Double, Double, Double, Double),
+            double Function(double, double, double, double)>('rl_loot_predict');
 
   static final Core instance = Core._(_open());
 
@@ -65,6 +71,15 @@ class Core {
 
   /// Best first attack: 0 ground, 1 air, 2 naval, 255 none.
   final int Function(double, double, double, int, int) beigeMove;
+
+  /// Average MAPs to finish. Arguments: ground, air, naval odds, resistance.
+  final double Function(double, double, double, int) fastMaps;
+
+  /// Attack to use for the fewest MAPs: 0 ground, 1 air, 2 naval, 255 none.
+  final int Function(double, double, double, int) fastMove;
+
+  /// Arguments: last baseline, previous (0 if none), days between, days since.
+  final double Function(double, double, double, double) lootPredict;
 
   int exitUnix(int nowUnix, int turns) => _exit(nowUnix, turns);
   bool isProvisional(int nowUnix) => _provisional(nowUnix) != 0;

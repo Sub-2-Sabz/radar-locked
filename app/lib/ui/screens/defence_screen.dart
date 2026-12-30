@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app_state.dart';
+import '../../data/attack_plan.dart';
 import '../../data/defence.dart';
 import '../../data/models.dart';
 import '../format.dart';
@@ -26,7 +27,7 @@ class DefenceScreen extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 24),
         children: [
-          Heading('Defence', action: IconButton(onPressed: state.refresh, icon: const Icon(Icons.refresh))),
+          Heading('War room', action: IconButton(onPressed: state.refresh, icon: const Icon(Icons.refresh))),
           if (d == null || me == null)
             const Skeleton(height: 110, count: 3)
           else
@@ -41,6 +42,12 @@ class DefenceScreen extends StatelessWidget {
   }
 
   List<Widget> _sections(BuildContext context, Defence d, Me me) => [
+        for (final plan in state.plans) _plan(plan),
+        if (state.plans.isEmpty)
+          const Panel(title: 'MY ATTACKS', children: [
+            Text('Declare a war and its attack plan and reminders appear here.',
+                style: TextStyle(color: Colors.white54)),
+          ]),
         DefenceSummary(state: state),
         for (final w in d.wars)
           Panel(title: 'INCOMING WAR', color: danger.withValues(alpha: 0.6), children: [
@@ -72,6 +79,46 @@ class DefenceScreen extends StatelessWidget {
           style: const TextStyle(color: Colors.white54, fontSize: 12),
         ),
       ];
+
+  Widget _plan(WarPlan p) => Panel(title: 'ATTACK PLAN', color: neon.withValues(alpha: 0.5), children: [
+        Row(children: [
+          Flag(p.flag, width: 46, height: 30),
+          const SizedBox(width: 12),
+          Expanded(child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          Text('${p.maps} MAPs', style: digits.copyWith(color: neon)),
+        ]),
+        const SizedBox(height: 8),
+        _resistance('Them', p.resistance, danger),
+        Text(
+          p.steps.isEmpty
+              ? 'None of your units can win a roll right now.'
+              : 'About ${p.averageMaps.ceil()} MAPs on average · ${p.turnsLeft} turns left'
+                  '${p.finishes ? '' : ' · may not finish in time'}',
+          style: const TextStyle(color: Colors.white60, fontSize: 12),
+        ),
+        for (final (i, s) in p.steps.indexed)
+          Entrance(
+            index: i,
+            child: Ticking(
+              nowMs: state.clock.nowMs,
+              builder: (_, now) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: Icon(const [Icons.shield, Icons.flight, Icons.directions_boat][s.kind],
+                    color: s.atMs <= now ? neon : Colors.white38),
+                title: Text('${attackNames[s.kind]} · ${attackCosts[s.kind]} MAPs'),
+                subtitle: Text('leaves about ${s.resistanceAfter} resistance'),
+                trailing: Text(s.atMs <= now ? 'Ready' : countdown(s.atMs - now), style: digits),
+              ),
+            ),
+          ),
+        TextButton(
+          onPressed: () => openWeb(Uri.parse('https://politicsandwar.com/nation/war/timeline/war=${p.warId}')),
+          child: const Text('Open war and attack'),
+        ),
+        const Text('The plan updates from the real result after you attack and refresh.',
+            style: TextStyle(color: Colors.white54, fontSize: 12)),
+      ]);
 
   Widget _who(Force f, Me me) {
     final odds = f.oddsOn(me);

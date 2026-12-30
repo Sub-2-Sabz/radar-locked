@@ -84,3 +84,18 @@ pub extern "C" fn rl_beige_chance(ground: f64, air: f64, naval: f64, maps: u32, 
 pub extern "C" fn rl_beige_move(ground: f64, air: f64, naval: f64, maps: u32, resistance: u32) -> u8 {
     battle::beige([ground, air, naval], maps, resistance).1
 }
+
+#[no_mangle]
+pub extern "C" fn rl_fast_maps(ground: f64, air: f64, naval: f64, resistance: u32) -> f64 {
+    battle::fastest([ground, air, naval], resistance).0
+}
+
+#[no_mangle]
+pub extern "C" fn rl_fast_move(ground: f64, air: f64, naval: f64, resistance: u32) -> u8 {
+    battle::fastest([ground, air, naval], resistance).1
+}
+
+#[no_mangle]
+pub extern "C" fn rl_loot_predict(last: f64, prev: f64, days_between: f64, days_since: f64) -> f64 {
+    loot::predict(last, prev, days_between, days_since)
+}

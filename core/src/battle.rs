@@ -58,6 +58,36 @@ pub fn beige(chances: [f64; 3], maps: u32, resistance: u32) -> (f64, u8) {
     (value[maps][resistance].clamp(0.0, 1.0), first)
 }
 
+/// The attack that removes `resistance` with the fewest MAPs on average, and
+/// that average. `NO_MOVE` if no attack can win a single roll.
+pub fn fastest(chances: [f64; 3], resistance: u32) -> (f64, u8) {
+    let resistance = (resistance as usize).min(100);
+    let odds = chances.map(|p| [0u8, 1, 2, 3].map(|w| outcome(p, w)));
+    let mut cost = [0.0f64; 101];
+    let mut first = NO_MOVE;
+    for r in 1..=resistance {
+        let (mut best, mut pick) = (f64::INFINITY, NO_MOVE);
+        for kind in 0..3 {
+            let miss = odds[kind][0];
+            if miss >= 1.0 - 1e-9 {
+                continue;
+            }
+            // A failed attack leaves the same resistance, so solve for E[r].
+            let rest: f64 = (1..4)
+                .map(|w| odds[kind][w] * cost[r.saturating_sub(DAMAGE[kind][w])])
+                .sum();
+            let expected = (COST[kind] as f64 + rest) / (1.0 - miss);
+            if expected < best - 1e-9 {
+                best = expected;
+                pick = kind as u8;
+            }
+        }
+        cost[r] = best;
+        first = pick;
+    }
+    (cost[resistance], first)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -72,6 +102,14 @@ mod tests {
     fn perfect_beige_needs_29_maps() {
         assert_eq!(beige([1.0; 3], 28, 100).0, 0.0);
         assert!((beige([1.0; 3], 29, 100).0 - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn fewest_maps() {
+        assert_eq!(fastest([1.0; 3], 100), (29.0, fastest([1.0; 3], 100).1));
+        assert_eq!(fastest([1.0; 3], 10), (3.0, 0));
+        assert_eq!(fastest([0.0; 3], 100).1, NO_MOVE);
+        assert!(fastest([0.6; 3], 100).0 > 29.0);
     }
 
     #[test]

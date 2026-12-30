@@ -52,7 +52,7 @@ const _ranges = <String, (double, double)>{
   'minLoot': (0, 100000000),
   'lowRange': (0.5, 1),
   'highRange': (1.25, 2.5),
-  'hoursAhead': (2, 72),
+  'hoursAhead': (2, 144),
   'leadMinutes': (1, 30),
 };
 
@@ -63,7 +63,7 @@ Put each proposal in its own fenced block, exactly like:
 ```action
 {"type":"alarm","nation_id":123,"on":true}
 ```
-Types: alarm (nation_id, on) · filters (any of minLoot, lowRange 0.5-1, highRange 1.25-2.5, hoursAhead 2-72,
+Types: alarm (nation_id, on) · filters (any of minLoot, lowRange 0.5-1, highRange 1.25-2.5, hoursAhead 2-144,
 leadMinutes 1-30, includeMembers, skipTreaties) · theme (accent: radar, cyber, violet, gold, rose) ·
 note (nation_id, text) · scan.
 Only propose what the user asked for or clearly wants. You cannot declare wars or change the do-not-raid list.

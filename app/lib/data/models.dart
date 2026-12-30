@@ -55,6 +55,8 @@ class Target {
     this.warsWon = 0,
     this.warsLost = 0,
     this.slots = 0,
+    this.vacation = false,
+    this.confidence = 0,
   });
 
   factory Target.fromApi(Map<String, dynamic> j, {required int exitUnix, bool unconfirmed = false}) {
@@ -83,7 +85,9 @@ class Target {
       allianceAcronym: asString(alliance['acronym']),
       warsWon: asInt(j['wars_won']),
       warsLost: asInt(j['wars_lost']),
-      slots: asInt(j['slots']),
+      slots: asInt(j['slots'] ?? j['defensive_wars_count']),
+      vacation: asInt(j['vacation_mode_turns']) > 0,
+      confidence: asInt(j['confidence']),
     );
   }
 
@@ -101,6 +105,8 @@ class Target {
         'wars_won': warsWon,
         'wars_lost': warsLost,
         'slots': slots,
+        'vacation_mode_turns': vacation ? 1 : 0,
+        'confidence': confidence,
         'alliance_id': allianceId,
         'alliance_position': position,
         'score': score,
@@ -128,6 +134,14 @@ class Target {
   int exitUnix;
   double? loot;
   bool unconfirmed;
+  bool vacation;
+
+  /// How far to trust [loot]: 0 low, 1 medium, 2 high.
+  int confidence;
+
+  /// Not on beige: can be attacked now if a slot is free.
+  bool get isOpen => exitUnix == 0;
+  String get confidenceLabel => const ['low', 'medium', 'high'][confidence.clamp(0, 2)];
 
   int get declareMs => Core.instance.declareMs(exitUnix);
   String get allianceLabel => alliance.isEmpty ? 'No alliance' : alliance;

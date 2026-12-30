@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.1.0
+### Added
+- Nations open to attack now, not just beiged ones. Look ahead now goes up to 6 days.
+- My targets: add any nation by name, leader name or ID.
+- War room attack plans: the fewest-MAP way to beige each enemy, with a reminder for every attack.
+- Quick filters for open or beiged targets and minimum loot.
+### Improved
+- Loot estimates use the last two defeats, time since, and whether they have logged in, with a confidence level.
+- The list is sorted by richest first.
+- Minimum loot default lowered to $3M.
+
 ## 3.0.0
 ### Added
 - Warco, an AI assistant using your own Gemini, OpenAI-compatible or Claude key. Chat, tips on Home and target pages, and app changes you confirm with a tap.

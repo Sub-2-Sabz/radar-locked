@@ -21,7 +21,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     (Icons.radar, 'Home'),
     (Icons.notifications_active_outlined, 'Watch'),
     (Icons.auto_awesome, 'Warco'),
-    (Icons.security, 'Defence'),
+    (Icons.security, 'War'),
     (Icons.menu, 'More'),
   ];
 

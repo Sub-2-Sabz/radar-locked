@@ -52,7 +52,7 @@ class _SuperLockScreenState extends State<SuperLockScreen> with TickerProviderSt
   void initState() {
     super.initState();
     _now = widget.state.clock.nowMs();
-    _phase = Phase.at(t.declareMs - _now);
+    _phase = Phase.at(t.isOpen ? 0 : t.declareMs - _now);
     _ticker = createTicker((_) => _frame())..start();
     _poll = Timer.periodic(_every, (_) => _check());
     _log('Lock acquired. Checking every ${_every.inSeconds} s.');
@@ -82,7 +82,7 @@ class _SuperLockScreenState extends State<SuperLockScreen> with TickerProviderSt
 
   void _frame() {
     final now = widget.state.clock.nowMs();
-    final phase = Phase.at(t.declareMs - now);
+    final phase = Phase.at(t.isOpen ? 0 : t.declareMs - now);
     if (phase != _phase) phase == Phase.declare ? HapticFeedback.heavyImpact() : HapticFeedback.mediumImpact();
     // Ten redraws a second are enough for a tenths countdown; 60 wasted battery.
     if (now ~/ 100 == _now ~/ 100 && phase == _phase) return;
@@ -170,7 +170,7 @@ class _SuperLockScreenState extends State<SuperLockScreen> with TickerProviderSt
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final me = widget.state.me;
-    final remaining = t.declareMs - _now;
+    final remaining = t.isOpen ? 0 : t.declareMs - _now;
     final stopped = _blocked || _gone || _intel.vacation;
     final color = stopped || _phase == Phase.missed
         ? danger
@@ -276,7 +276,7 @@ class _SuperLockScreenState extends State<SuperLockScreen> with TickerProviderSt
                   icon: const Icon(Icons.open_in_new),
                   label: const Text('Open declare page'),
                 ),
-                if (FloatingCountdown.supported) ...[
+                if (FloatingCountdown.supported && !t.isOpen) ...[
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: stopped ? null : _float,

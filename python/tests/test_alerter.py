@@ -9,7 +9,7 @@ from radar_locked.api import ApiError, Client, QUERIES
 from radar_locked.defence import new_attacks
 from radar_locked.discord import build_messages, clean, embed, embed_size, money
 from radar_locked.dnr import DnrList
-from radar_locked.scan import Filters, Target, eligible, last_loot, scan
+from radar_locked.scan import Filters, Target, eligible, estimate_loot, last_loot, scan
 
 ROOT = Path(__file__).resolve().parents[2]
 NOW = 1_798_243_200 + 5 * 3600  # 2026-12-26 05:00 UTC
@@ -54,6 +54,10 @@ class ScanTests(unittest.TestCase):
     def test_loot_is_normalised(self):
         value = last_loot({"id": "7", "recent": [defeat()]}, PRICES)
         self.assertAlmostEqual(value, (14_000_000 + 1_400_000) / 1.4)
+
+    def test_estimate_after_one_defeat(self):
+        nation_row = {"id": "7", "recent": [defeat()]}
+        self.assertAlmostEqual(estimate_loot(nation_row, PRICES, NOW), last_loot(nation_row, PRICES) * 0.9)
 
     def test_wins_and_peace_are_not_defeats(self):
         won = defeat(winner_id="7")
@@ -151,7 +155,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
 
     def test_queries_exist(self):
-        for name in ("me", "prices", "treaties", "beige", "wars", "live", "profile", "mine", "defence"):
+        for name in ("me", "prices", "treaties", "beige", "wars", "live", "profile", "mine", "defence", "open", "find_id", "find_name", "find_leader"):
             text = (QUERIES / f"{name}.graphql").read_text()
             self.assertEqual(text.count("{"), text.count("}"), name)
 

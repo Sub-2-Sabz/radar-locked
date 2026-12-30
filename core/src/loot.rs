@@ -43,9 +43,35 @@ pub fn project(base: f64, policy: u8, ape: bool, war_type: u8) -> f64 {
     base * bonus(policy, ape) * war_share(war_type, true)
 }
 
+/// Share of holdings left after a defeat (a raid beige takes about 10%).
+const KEPT: f64 = 0.9;
+
+/// Expected plain-raid loot now. `last` and `prev` are baselines from the two
+/// latest defeats (`prev` <= 0 if unknown). Stock left after the last defeat is
+/// assumed to keep growing at the net rate seen between the two, for 30 days at
+/// most and never past three times the larger defeat.
+pub fn predict(last: f64, prev: f64, days_between: f64, days_since: f64) -> f64 {
+    let last = last.max(0.0);
+    let growth = if prev > 0.0 && days_between >= 0.5 {
+        (last - prev * KEPT).max(0.0) / days_between
+    } else {
+        0.0
+    };
+    (last * KEPT + growth * days_since.clamp(0.0, 30.0)).min(last.max(prev) * 3.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prediction() {
+        assert_eq!(predict(100.0, 0.0, 0.0, 10.0), 90.0);
+        // Grew from 90 to 200 in 10 days: 11 a day.
+        assert!((predict(200.0, 100.0, 10.0, 5.0) - 235.0).abs() < 1e-9);
+        assert_eq!(predict(200.0, 10.0, 1.0, 30.0), 600.0);
+        assert_eq!(predict(50.0, 100.0, 10.0, 9.0), 45.0);
+    }
 
     #[test]
     fn value_and_roundtrip() {

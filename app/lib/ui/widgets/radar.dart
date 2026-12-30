@@ -71,7 +71,10 @@ class _RadarState extends State<Radar> with SingleTickerProviderStateMixin {
   Offset _place(Target t, double radius) {
     final angle = (t.id * 137.508) % 360 * math.pi / 180;
     final remaining = (t.declareMs - widget.nowMs()) / (widget.hoursAhead * 3600000);
-    final r = radius * (0.3 + 0.64 * math.sqrt(remaining.clamp(0, 1)));
+    // Open nations share the centre, spread over a band so dots do not pile up.
+    final r = t.isOpen
+        ? radius * (0.26 + 0.03 * (t.id % 7))
+        : radius * (0.45 + 0.49 * math.sqrt(remaining.clamp(0, 1)));
     return Offset(math.cos(angle) * r, math.sin(angle) * r);
   }
 

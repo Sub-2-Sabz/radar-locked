@@ -34,7 +34,7 @@ Map<String, dynamic> targetEmbed(Target t, double? loot, {Odds? odds, required D
     },
     'title': '📡 ${_name(t.name)}',
     'url': '${t.nationUrl}',
-    'description': '**${money(loot)}** estimated loot\nDeclare <t:$second:T> (<t:$second:R>)\n$links',
+    'description': '**${money(loot)}** estimated loot\n${t.isOpen ? 'Open to attack now' : 'Declare <t:$second:T> (<t:$second:R>)'}\n$links',
     'color': (loot ?? 0) >= 20e6 ? 0xFFC857 : 0x3CF614,
     if (_web(t.flag)) 'thumbnail': {'url': t.flag},
     'fields': [

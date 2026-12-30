@@ -21,7 +21,9 @@ Android · Windows · Linux · no server needed
 
 | | |
 |---|---|
-| 📡 **Radar** | Beiged targets with loot estimates, win odds, search and four sort orders |
+| 📡 **Radar** | Open and beiged targets (up to 6 days ahead), richest first |
+| 🎯 **My targets** | Add any nation by name, leader name or ID |
+| ⚔️ **Attack plans** | Fewest-MAP plan for each war, with a reminder for every attack |
 | 🔒 **Super Lock** | Full-screen lock, live rechecks every 30 s, floating countdown on Android |
 | 🤖 **Warco** | AI assistant with your own key: chat, tips and one-tap app changes |
 | 🛡️ **Defence** | Incoming wars, hostiles in range, under-attack alarm |
@@ -92,7 +94,9 @@ lost, users must uninstall to get new versions.
 
 - **Timing:** turns change on even UTC hours and finish 30 s after the hour; the 00:00 UTC day
   change takes 10 minutes. Finish the CAPTCHA about 20 s before.
-- **Loot** is estimated from the target's last defeat. It is not what they hold now.
+- **Loot** is estimated from the target's last two defeats. Nobody can see what they hold, so check the confidence level.
+- **Attack plans** assume likely rolls and redo themselves from the real result after each refresh. Attacks made while
+  the app is closed are picked up the next time it opens.
 - **Odds** are for a single roll with the units last seen. The simulator ignores unit losses and control effects.
 - **War range** defaults to 0.75x–2.5x your score and can be changed in Settings.
 - **Defence alarms** need the app running. Use the Discord alerts for when it is closed.

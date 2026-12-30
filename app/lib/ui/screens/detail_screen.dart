@@ -64,15 +64,16 @@ class _DetailScreenState extends State<DetailScreen> {
           format: (v) => t.loot == null ? 'Unknown loot' : money(v),
           style: text.displaySmall?.merge(digits).copyWith(color: neon, fontWeight: FontWeight.w800),
         ),
-        Text('estimated from their last defeat', style: text.bodySmall?.copyWith(color: Colors.white54)),
+        Text(t.loot == null ? 'no defeat on record' : 'estimate · ${t.confidenceLabel} confidence',
+            style: text.bodySmall?.copyWith(color: Colors.white54)),
       ]),
       Panel(children: [
         Ticking(
           nowMs: state.clock.nowMs,
-          builder: (_, now) =>
-              StatRow('Declare in', countdown(t.declareMs - now), style: text.titleLarge?.merge(digits)),
+          builder: (_, now) => StatRow('Declare in', t.isOpen ? 'Open now' : countdown(t.declareMs - now),
+              style: text.titleLarge?.merge(digits)),
         ),
-        StatRow('Declare at', clockTime(t.declareMs)),
+        if (!t.isOpen) StatRow('Declare at', clockTime(t.declareMs)),
         StatRow('Inactive', '${t.inactiveDays(state.clock.now()).toStringAsFixed(1)} days'),
         StatRow('Defence slots used', '${t.slots} of 3'),
         if (t.unconfirmed)
@@ -86,7 +87,14 @@ class _DetailScreenState extends State<DetailScreen> {
         icon: const Icon(Icons.gps_fixed),
         label: const Text('SUPER LOCK'),
       ),
-      Row(children: [
+      if (t.isOpen)
+        FilledButton.tonalIcon(
+          onPressed: blocked ? null : () => openWeb(t.declareUrl),
+          icon: const Icon(Icons.open_in_new),
+          label: const Text('Open declare page'),
+        )
+      else
+        Row(children: [
         Expanded(
           child: FilledButton.tonalIcon(
             onPressed: () => state.toggleWatch(t),

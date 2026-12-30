@@ -51,12 +51,22 @@ class Settings {
     warcoTips = b('warcoTips', warcoTips);
     defenceAlerts = b('defenceAlerts', defenceAlerts);
     enemies = s('enemies', enemies);
+    openTargets = b('openTargets', openTargets);
+    attackReminders = b('attackReminders', attackReminders);
+    // Settings saved before 3.1 had a narrow radar: widen it once.
+    if (j.isNotEmpty && asInt(j['version']) < 2) {
+      hoursAhead = 144;
+      if (minLoot == 8e6) minLoot = 3e6;
+    }
   }
 
-  double minLoot = 8e6;
+  bool openTargets = true;
+  bool attackReminders = true;
+
+  double minLoot = 3e6;
   double lowRange = 0.75;
   double highRange = 2.5;
-  double hoursAhead = 24;
+  double hoursAhead = 144;
   bool includeMembers = false;
   double memberIdleDays = 7;
   double skipTopAlliances = 30;
@@ -98,6 +108,9 @@ class Settings {
   Settings copy() => Settings.fromJson(toJson());
 
   Map<String, dynamic> toJson() => {
+        'version': 2,
+        'openTargets': openTargets,
+        'attackReminders': attackReminders,
         'minLoot': minLoot,
         'lowRange': lowRange,
         'highRange': highRange,

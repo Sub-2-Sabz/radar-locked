@@ -31,7 +31,10 @@ class RadarScreen extends StatefulWidget {
 }
 
 class _RadarScreenState extends State<RadarScreen> {
-  _Sort _sort = _Sort.soonest;
+  _Sort _sort = _Sort.richest;
+
+  /// null shows everything; true only open nations; false only beiged ones.
+  bool? _open;
   String _query = '';
 
   AppState get state => widget.state;
@@ -42,7 +45,12 @@ class _RadarScreenState extends State<RadarScreen> {
     final q = _query.trim().toLowerCase();
     final list = [
       for (final t in state.targets)
-        if (q.isEmpty || t.name.toLowerCase().contains(q) || t.alliance.toLowerCase().contains(q)) t,
+        if ((_open == null || t.isOpen == _open) &&
+            (q.isEmpty ||
+                t.name.toLowerCase().contains(q) ||
+                t.leader.toLowerCase().contains(q) ||
+                t.alliance.toLowerCase().contains(q)))
+          t,
     ];
     double score(Target t) => switch (_sort) {
           _Sort.soonest => -t.exitUnix.toDouble(),
@@ -51,7 +59,11 @@ class _RadarScreenState extends State<RadarScreen> {
           _Sort.best => Core.instance.rank(t.lootFor(state.me) ?? 0, _odds(t), t.inactiveDays(state.clock.now())),
         };
     final scores = {for (final t in list) t.id: score(t)};
-    return list..sort((a, b) => scores[b.id]!.compareTo(scores[a.id]!));
+    return list
+      ..sort((a, b) {
+        final first = scores[b.id]!.compareTo(scores[a.id]!);
+        return first != 0 ? first : (b.loot ?? 0).compareTo(a.loot ?? 0);
+      });
   }
 
   /// The slivers for one Home card. Order and visibility come from Customize.
@@ -70,7 +82,8 @@ class _RadarScreenState extends State<RadarScreen> {
                       child: Padding(
                         padding: const EdgeInsets.all(20),
                         child: Radar(
-                          targets: targets,
+                          // Only the richest, so the dial stays readable.
+                          targets: ([...targets]..sort((a, b) => (b.loot ?? 0).compareTo(a.loot ?? 0))).take(60).toList(),
                           watched: state.watch.keys.toSet(),
                           nowMs: state.clock.nowMs,
                           hoursAhead: state.settings.hoursAhead,
@@ -104,12 +117,12 @@ class _RadarScreenState extends State<RadarScreen> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                     child: Text(
-                      state.scannedOnce ? '${targets.length} targets locked' : 'Scanning the beige bloc…',
+                      state.scannedOnce ? '${targets.length} targets locked' : 'Scanning…',
                       style: text.titleSmall?.copyWith(color: neon),
                     ),
                   ),
                 ),
-                if (targets.isNotEmpty)
+                if (state.scannedOnce || targets.isNotEmpty)
                   SliverToBoxAdapter(
                     child: Column(children: [
                       Padding(
@@ -118,8 +131,32 @@ class _RadarScreenState extends State<RadarScreen> {
                           initialValue: _query,
                           onChanged: (v) => setState(() => _query = v),
                           decoration: const InputDecoration(
-                              isDense: true, prefixIcon: Icon(Icons.search), hintText: 'Nation or alliance'),
+                              isDense: true, prefixIcon: Icon(Icons.search), hintText: 'Nation, leader or alliance'),
                         ),
+                      ),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: Row(children: [
+                          for (final (label, value) in const [('All', null), ('Open now', true), ('Beige', false)])
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text(label),
+                                selected: _open == value,
+                                onSelected: (_) => setState(() => _open = value),
+                              ),
+                            ),
+                          for (final min in const [0.0, 1e6, 5e6, 10e6, 25e6])
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ActionChip(
+                                label: Text(min == 0 ? 'Any loot' : '${money(min)}+'),
+                                side: state.settings.minLoot == min ? BorderSide(color: neon) : null,
+                                onPressed: () => state.saveSettings(state.settings.copy()..minLoot = min),
+                              ),
+                            ),
+                        ]),
                       ),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
@@ -139,7 +176,7 @@ class _RadarScreenState extends State<RadarScreen> {
                     ]),
                   ),
                 if (!state.scannedOnce && state.loading) const SliverToBoxAdapter(child: Skeleton()),
-                if (state.scannedOnce && targets.isEmpty)
+                if (state.scannedOnce && shown.isEmpty)
                   const SliverToBoxAdapter(
                     child: Padding(
                       padding: EdgeInsets.all(24),

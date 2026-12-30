@@ -66,11 +66,18 @@ class TargetCard extends StatelessWidget {
                 Ticking(
                   nowMs: state.clock.nowMs,
                   builder: (_, now) => Text(
-                    '${target.unconfirmed ? '≈ ' : ''}${countdown(target.declareMs - now)}',
+                    target.vacation
+                        ? 'Vacation'
+                        : target.isOpen
+                            ? 'Open now'
+                            : '${target.unconfirmed ? '≈ ' : ''}${countdown(target.declareMs - now)}',
                     style: text.titleSmall?.merge(digits),
                   ),
                 ),
-                IconButton(
+                if (target.isOpen && !watched)
+                  const SizedBox(width: 12)
+                else
+                  IconButton(
                   tooltip: watched ? 'Remove alarm' : 'Set alarm',
                   onPressed: () => state.toggleWatch(target),
                   icon: AnimatedSwitcher(

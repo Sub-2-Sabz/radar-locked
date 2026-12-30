@@ -16,12 +16,15 @@ List<double> priceVector(Map<String, dynamic> data) {
   return [1, for (final r in resources.skip(1)) asDouble(row[r])];
 }
 
-/// Plain-raid value of what was taken in the nation's latest defeat.
-double? lastLoot(Map<String, dynamic> nation, List<double> prices) {
+typedef Defeat = ({double base, DateTime date});
+
+/// Plain-raid value of what was taken in up to the two latest defeats.
+List<Defeat> defeats(Map<String, dynamic> nation, List<double> prices) {
   final core = Core.instance;
   final me = asString(nation['id']);
   String when(Map<String, dynamic> w) => asString(w['end_date'] ?? w['date']);
   final wars = asRows(nation['recent'])..sort((a, b) => when(b).compareTo(when(a)));
+  final out = <Defeat>[];
   for (final war in wars) {
     final winner = asString(war['winner_id'] ?? '0');
     if (winner == me) continue;
@@ -39,10 +42,32 @@ double? lastLoot(Map<String, dynamic> nation, List<double> prices) {
         : asDouble(war[attacker ? 'att_money_looted' : 'def_money_looted']);
     final looter = asMap(war[attacker ? 'attacker' : 'defender']);
     final warType = switch (war['war_type']) { 'ORDINARY' => 0, 'ATTRITION' => 1, _ => 2 };
-    return core.lootBaseline(
-        value, warPolicyCode(looter['war_policy']), asBool(looter['advanced_pirate_economy']), warType, attacker);
+    out.add((
+      base: core.lootBaseline(
+          value, warPolicyCode(looter['war_policy']), asBool(looter['advanced_pirate_economy']), warType, attacker),
+      date: DateTime.tryParse(when(war)) ?? DateTime.utc(1970),
+    ));
+    if (out.length == 2) break;
   }
-  return null;
+  return out;
+}
+
+/// What was taken in the latest defeat.
+double? lastLoot(Map<String, dynamic> nation, List<double> prices) => defeats(nation, prices).firstOrNull?.base;
+
+/// Expected loot today and how far to trust it (0 low to 2 high).
+(double?, int) estimateLoot(List<Defeat> found, DateTime? lastActive, DateTime now) {
+  if (found.isEmpty) return (null, 0);
+  final last = found.first;
+  final prev = found.length > 1 ? found[1] : null;
+  double days(DateTime from, DateTime to) => to.difference(from).inMinutes / 1440;
+  final since = days(last.date, now);
+  final value = Core.instance
+      .lootPredict(last.base, prev?.base ?? 0, prev == null ? 0 : days(prev.date, last.date), since);
+  // Someone who has not logged in since cannot have spent or hidden it.
+  final idle = lastActive != null && lastActive.isBefore(last.date);
+  final confidence = since <= 14 && idle ? 2 : (since <= 30 || idle ? 1 : 0);
+  return (value, confidence);
 }
 
 bool passesFilters(Map<String, dynamic> n, Settings s, DnrList dnr, Me me, Set<int> treaties, DateTime now) {
@@ -77,15 +102,22 @@ bool passesFilters(Map<String, dynamic> n, Settings s, DnrList dnr, Me me, Set<i
 }
 
 class _Wars {
-  _Wars(this.exit, this.at, this.loot, this.defending);
-  final int exit, defending;
+  _Wars(this.exit, this.at, this.defeats);
+  final int exit;
   final DateTime at;
-  final double? loot;
+  final List<Defeat> defeats;
 }
 
 /// Keeps what rarely changes between scans, to stay within the daily API limit.
 class Scanner {
   static const _ttl = Duration(hours: 1);
+
+  /// The open list is rescanned hourly; their war histories change slowly.
+  static const _openTtl = Duration(hours: 6);
+  static const _openLookups = 300;
+  List<Map<String, dynamic>> _openRows = [];
+  DateTime? _openAt;
+  String _openKey = '';
   final _wars = <int, _Wars>{};
   List<double>? _prices;
   Set<int>? _treaties;
@@ -130,12 +162,9 @@ class Scanner {
     onProgress?.call(0.1);
 
     final found = <int, Target>{};
+    final range = {'min': me.score * settings.lowRange, 'max': me.score * settings.highRange};
     for (var page = 1; page <= 20; page++) {
-      final data = asMap((await api.query('beige', {
-        'min': me.score * settings.lowRange,
-        'max': me.score * settings.highRange,
-        'page': page,
-      }))['nations']);
+      final data = asMap((await api.query('beige', {...range, 'page': page}))['nations']);
       for (final n in asRows(data['data'])) {
         final turns = asInt(n['beige_turns']);
         if (turns <= 0 || !passesFilters(n, settings, dnr, me, treaties, now)) continue;
@@ -145,33 +174,34 @@ class Scanner {
       }
       if (asMap(data['paginatorInfo'])['hasMorePages'] != true) break;
     }
-    onProgress?.call(0.25);
+    onProgress?.call(0.2);
 
-    final ids = [
-      for (final t in found.values)
-        if (_wars[t.id] case final c? when c.exit == t.exitUnix && now.difference(c.at) < _ttl) ...[] else t.id,
-    ];
-    for (var start = 0; start < ids.length; start += 25) {
-      final batch = ids.skip(start).take(25).toList();
-      final data = await api.query('wars', {'ids': batch});
-      for (final row in asRows(asMap(data['nations'])['data'])) {
-        final target = found[asInt(row['id'])];
-        if (target == null) continue;
-        final defending = asRows(row['active'])
-            .where((w) => asInt(w['def_id']) == target.id && asInt(w['turns_left']) > 0)
-            .length;
-        _wars[target.id] = _Wars(target.exitUnix, now, lastLoot(row, prices), defending);
+    if (settings.openTargets) {
+      final key = '${me.score.round()}:${settings.lowRange}:${settings.highRange}';
+      if (_openAt == null || key != _openKey || now.difference(_openAt!) > _ttl) {
+        final rows = <Map<String, dynamic>>[];
+        for (var page = 1; page <= 12; page++) {
+          final data = asMap((await api.query('open', {...range, 'page': page}))['nations']);
+          rows.addAll(asRows(data['data']).where((n) => asInt(n['beige_turns']) == 0 && n['color'] != 'beige'));
+          if (asMap(data['paginatorInfo'])['hasMorePages'] != true) break;
+        }
+        _openRows = rows;
+        _openAt = now;
+        _openKey = key;
       }
-      onProgress?.call(0.25 + 0.75 * (start + batch.length) / ids.length);
+      for (final n in _openRows) {
+        if (asInt(n['defensive_wars_count']) >= 3 || !passesFilters(n, settings, dnr, me, treaties, now)) continue;
+        found.putIfAbsent(asInt(n['id']), () => Target.fromApi(n, exitUnix: 0));
+      }
     }
+    onProgress?.call(0.3);
+
+    await lookUp(api, found.values.toList(), now, limit: _openLookups,
+        onProgress: (p) => onProgress?.call(0.3 + 0.7 * p));
 
     final keep = <Target>[];
     for (final target in found.values) {
-      final wars = _wars[target.id];
-      if (wars == null || wars.defending >= 3) continue;
-      target
-        ..loot = wars.loot
-        ..slots = wars.defending;
+      if (target.slots >= 3 || !applyLoot(target, prices, now)) continue;
       if (settings.minLoot > 0 && (target.lootFor(me) ?? 0) < settings.minLoot) continue;
       keep.add(target);
     }
@@ -180,5 +210,52 @@ class Scanner {
       return byTime != 0 ? byTime : (b.loot ?? 0).compareTo(a.loot ?? 0);
     });
     return keep;
+  }
+
+  /// Fetch war histories that are missing or old. Beiged nations are all looked
+  /// up; open ones are limited per scan, longest-idle first, so the list fills
+  /// in over a few scans without burning the daily API limit.
+  Future<void> lookUp(PnwApi api, List<Target> targets, DateTime now,
+      {int limit = _openLookups, void Function(double)? onProgress}) async {
+    bool stale(Target t) {
+      final c = _wars[t.id];
+      return c == null || c.exit != t.exitUnix || now.difference(c.at) >= (t.isOpen ? _openTtl : _ttl);
+    }
+
+    final open = [
+      for (final t in targets)
+        if (t.isOpen && stale(t)) t,
+    ]..sort((a, b) {
+        final idle = b.inactiveDays(now).compareTo(a.inactiveDays(now));
+        return idle != 0 ? idle : b.cities.compareTo(a.cities);
+      });
+    final ids = [
+      for (final t in targets)
+        if (!t.isOpen && stale(t)) t.id,
+      for (final t in open.take(limit)) t.id,
+    ];
+    final byId = {for (final t in targets) t.id: t};
+    for (var start = 0; start < ids.length; start += 25) {
+      final batch = ids.skip(start).take(25).toList();
+      final data = await api.query('wars', {'ids': batch});
+      final prices = await this.prices(api);
+      for (final row in asRows(asMap(data['nations'])['data'])) {
+        final target = byId[asInt(row['id'])];
+        if (target == null) continue;
+        _wars[target.id] = _Wars(target.exitUnix, now, defeats(row, prices));
+      }
+      onProgress?.call((start + batch.length) / ids.length);
+    }
+  }
+
+  /// Fills in the estimate. False if this nation has not been looked up yet.
+  bool applyLoot(Target target, List<double> prices, DateTime now) {
+    final wars = _wars[target.id];
+    if (wars == null) return false;
+    final (value, confidence) = estimateLoot(wars.defeats, target.lastActive, now);
+    target
+      ..loot = value
+      ..confidence = confidence;
+    return true;
   }
 }

@@ -62,7 +62,7 @@ class Warco extends ChangeNotifier {
     final me = app.me;
     final odds = me == null ? null : t.oddsAgainst(me);
     return '- id ${t.id} "${safeName(t.name)}" (${safeName(t.allianceLabel)}): loot ${money(t.lootFor(me))}, '
-        'opens in ${countdown(t.declareMs - app.clock.nowMs())}, c${t.cities}, score ${t.score.round()}, '
+        '${t.isOpen ? 'open now' : 'opens in ${countdown(t.declareMs - app.clock.nowMs())}'}, c${t.cities}, score ${t.score.round()}, '
         'slots ${t.slots}/3, units ${t.soldiers}/${t.tanks}/${t.aircraft}/${t.ships}'
         '${odds == null ? '' : ', roll odds ${(odds.ground * 100).round()}/${(odds.air * 100).round()}/${(odds.naval * 100).round()}%'}';
   }
@@ -98,7 +98,8 @@ class Warco extends ChangeNotifier {
       }
     }
     out.writeln('Targets (${app.targets.length}):');
-    for (final t in app.targets.take(20)) {
+    final richest = [...app.targets]..sort((a, b) => (b.loot ?? 0).compareTo(a.loot ?? 0));
+    for (final t in richest.take(20)) {
       out.writeln(_target(t));
     }
     out.writeln('Watchlist:');
@@ -161,6 +162,9 @@ class Warco extends ChangeNotifier {
         final target = app.watch[nationId] ?? app.targets.where((t) => t.id == nationId).firstOrNull;
         if (target == null || app.isBlocked(target)) {
           error = 'That nation is not on your radar.';
+          notifyListeners();
+        } else if (on && target.isOpen) {
+          error = '${target.name} is already open: there is nothing to wait for.';
           notifyListeners();
         } else if (app.watch.containsKey(nationId) != on) {
           await app.toggleWatch(target);
